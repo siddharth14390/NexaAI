@@ -1,0 +1,27 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Planner - NexaAI</title>
+  <link rel="stylesheet" href="tool.css">
+</head>
+<body>
+  <main class="app">
+    <a class="back" href="../index.html">← Back to Home</a>
+    <div class="icon">📅</div>
+    <h1>AI Planner</h1>
+    <p>Organise your goals and create a simple plan.</p>
+    <div class="tabs">
+      <button data-mode="Daily Plan" class="active">Daily Plan</button>
+      <button data-mode="Study Plan">Study Plan</button>
+      <button data-mode="Project Plan">Project Plan</button>
+    </div>
+    <textarea id="prompt" placeholder="Describe your goals, tasks and available time..."></textarea>
+    <button class="generate" id="generate">Create Plan</button>
+    <div id="result" class="result">Your plan will appear here.</div>
+  </main>
+  <script src="tool.js"></script>
+</body>
+</html>
