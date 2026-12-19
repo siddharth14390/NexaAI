@@ -4,9 +4,7 @@ const generateBtn = document.getElementById("generate");
 const resultBox = document.getElementById("result");
 const tabs = document.querySelectorAll(".tabs button");
 
-let selectedMode =
-  document.querySelector(".tabs button.active")?.dataset.mode ||
-  "Generate";
+let selectedMode = "Image Prompt";
 
 tabs.forEach(button => {
   button.addEventListener("click", () => {
@@ -16,154 +14,94 @@ tabs.forEach(button => {
   });
 });
 
-function makeDemoResult(text, mode) {
-  const topic = text.trim();
+function makePrompt(text, mode) {
+  const instructions = {
+    "Image Prompt": `
+Create a detailed AI image generation prompt.
 
-  if (mode.includes("Summary")) {
-    const sentences = topic.match(/[^.!?]+[.!?]?/g) || [topic];
-    const limit = mode.includes("Short") ? 2 : 5;
-    return "DEMO SUMMARY\n\n" +
-      sentences.slice(0, limit).join(" ").trim();
-  }
+Subject: ${text}
 
-  if (mode === "Key Points") {
-    const sentences = topic.match(/[^.!?]+[.!?]?/g) || [topic];
-    return "KEY POINTS\n\n" +
-      sentences.slice(0, 5).map(s => "• " + s.trim()).join("\n");
-  }
+Include:
+- Main subject and appearance
+- Background and environment
+- Lighting and atmosphere
+- Camera angle and composition
+- Art style and visual details
+- High-quality output requirements
 
-  if (mode.includes("Prompt")) {
-    return `You are an expert assistant.
+Return one polished image generation prompt.
+`,
+    "Writing Prompt": `
+Act as an expert writer.
 
-Task: ${topic}
+Topic: ${text}
 
-Instructions:
-1. Give a clear and useful response.
-2. Organise the answer with headings.
-3. Include relevant examples.
-4. Keep the language easy to understand.
+Create a detailed writing prompt that specifies:
+- Purpose and audience
+- Tone and writing style
+- Structure and headings
+- Important details to include
+- Desired length
 
-Output: Provide a well-structured result.`;
-  }
+Make the prompt clear and practical.
+`,
+    "Coding Prompt": `
+Act as an experienced software developer.
 
-  if (mode === "Find a Bug") {
-    return `CODING REVIEW DEMO
+Project: ${text}
 
-Code or problem provided:
-${topic}
+Create a detailed coding prompt specifying:
+- Required programming language
+- Project features
+- UI and design requirements
+- Functionality
+- Error handling
+- Complete code requirements
 
-Next step:
-Check the code's syntax, variable names,
-logic and error messages.
+Explain the expected result clearly.
+`
+  };
 
-Note: This demo does not execute or debug code.`;
-  }
-
-  if (mode === "Explain Code") {
-    return `CODE EXPLANATION DEMO
-
-You entered:
-${topic}
-
-To understand this code, identify:
-• The programming language
-• Variables and functions
-• The order of operations
-• The expected output
-
-Real code analysis will be available after AI integration.`;
-  }
-
-  if (mode.includes("Quiz")) {
-    return `QUIZ PREPARATION
-
-Topic: ${topic}
-
-1. Define the topic in your own words.
-2. Write two important facts about it.
-3. Give one real-life example.
-4. Explain why it is important.
-
-These are practice prompts, not automatically generated factual quiz questions.`;
-  }
-
-  if (mode.includes("Notes")) {
-    return `NOTES TEMPLATE
-
-Topic: ${topic}
-
-• Meaning:
-• Important points:
-• Key terms:
-• Examples:
-• Quick revision:
-
-Fill these sections with information from your textbook or trusted source.`;
-  }
-
-  if (mode.includes("Plan")) {
-    return `YOUR PLAN TEMPLATE
-
-Goal: ${topic}
-
-1. Write down your main goal.
-2. Break it into smaller tasks.
-3. Set a time for each task.
-4. Take short breaks.
-5. Review your progress at the end.
-
-Adjust the schedule to your available time.`;
-  }
-
-  return `WRITING DRAFT TEMPLATE
-
-Topic: ${topic}
-
-Introduction:
-Introduce the topic and explain its purpose.
-
-Main Content:
-Add relevant facts, examples and details.
-
-Conclusion:
-Summarise the main idea in a clear way.
-
-This is a starter draft, not an AI-generated final answer.`;
+  return instructions[mode] || "Please select a mode.";
 }
 
 generateBtn.addEventListener("click", () => {
   const text = promptBox.value.trim();
 
   if (!text) {
-    resultBox.textContent = "Please enter a topic or question first.";
+    resultBox.textContent = "Please describe what you want to create!";
     return;
   }
 
   generateBtn.disabled = true;
-  generateBtn.textContent = "Generating...";
+  generateBtn.textContent = "Creating...";
 
   setTimeout(() => {
-    resultBox.textContent = makeDemoResult(text, selectedMode);
+    const output = makePrompt(text, selectedMode);
 
-    const oldCopy = document.querySelector(".copy");
-    if (oldCopy) oldCopy.remove();
+    resultBox.textContent = output;
 
-    const copyBtn = document.createElement("button");
-    copyBtn.className = "copy";
+    let copyBtn = document.querySelector(".copy");
+
+    if (!copyBtn) {
+      copyBtn = document.createElement("button");
+      copyBtn.className = "copy";
+      resultBox.after(copyBtn);
+    }
+
     copyBtn.textContent = "Copy Result";
 
-    copyBtn.addEventListener("click", async () => {
+    copyBtn.onclick = async () => {
       try {
-        await navigator.clipboard.writeText(resultBox.textContent);
+        await navigator.clipboard.writeText(output);
         copyBtn.textContent = "Copied!";
       } catch {
-        copyBtn.textContent = "Copy not supported";
+        copyBtn.textContent = "Please copy manually";
       }
-    });
-
-    resultBox.after(copyBtn);
+    };
 
     generateBtn.disabled = false;
-    generateBtn.textContent = "Generate";
-  }, 500);
+    generateBtn.textContent = "Create Prompt";
+
+  }, 300);
 });
