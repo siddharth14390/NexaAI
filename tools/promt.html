@@ -1,0 +1,27 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prompt Generator - NexaAI</title>
+  <link rel="stylesheet" href="tool.css">
+</head>
+<body>
+  <main class="app">
+    <a class="back" href="../index.html">← Back to Home</a>
+    <div class="icon">💡</div>
+    <h1>Prompt Generator</h1>
+    <p>Create clear prompts for AI tools.</p>
+    <div class="tabs">
+      <button data-mode="Image Prompt" class="active">Image</button>
+      <button data-mode="Writing Prompt">Writing</button>
+      <button data-mode="Coding Prompt">Coding</button>
+    </div>
+    <textarea id="prompt" placeholder="Describe the result you want from AI..."></textarea>
+    <button class="generate" id="generate">Create Prompt</button>
+    <div id="result" class="result">Your prompt will appear here.</div>
+  </main>
+  <script src="tool.js"></script>
+</body>
+</html>
