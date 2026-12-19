@@ -1,0 +1,27 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Text Summarizer - NexaAI</title>
+  <link rel="stylesheet" href="tool.css">
+</head>
+<body>
+  <main class="app">
+    <a class="back" href="../index.html">← Back to Home</a>
+    <div class="icon">📝</div>
+    <h1>Text Summarizer</h1>
+    <p>Turn long text into shorter, easier notes.</p>
+    <div class="tabs">
+      <button data-mode="Short Summary" class="active">Short</button>
+      <button data-mode="Detailed Summary">Detailed</button>
+      <button data-mode="Key Points">Key Points</button>
+    </div>
+    <textarea id="prompt" placeholder="Paste your text here..."></textarea>
+    <button class="generate" id="generate">Summarize</button>
+    <div id="result" class="result">Your summary will appear here.</div>
+  </main>
+  <script src="tool.js"></script>
+</body>
+</html>
