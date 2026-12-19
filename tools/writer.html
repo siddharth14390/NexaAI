@@ -1,0 +1,27 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Writer - NexaAI</title>
+  <link rel="stylesheet" href="tool.css">
+</head>
+<body>
+  <main class="app">
+    <a class="back" href="../index.html">← Back to Home</a>
+    <div class="icon">✍️</div>
+    <h1>AI Writer</h1>
+    <p>Prepare drafts, paragraphs and creative writing.</p>
+    <div class="tabs">
+      <button data-mode="Write a Paragraph" class="active">Paragraph</button>
+      <button data-mode="Write an Essay">Essay</button>
+      <button data-mode="Write an Email">Email</button>
+    </div>
+    <textarea id="prompt" placeholder="What should I write about?"></textarea>
+    <button class="generate" id="generate">Generate</button>
+    <div id="result" class="result">Your draft will appear here.</div>
+  </main>
+  <script src="tool.js"></script>
+</body>
+</html>
