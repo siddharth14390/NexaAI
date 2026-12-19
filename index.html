@@ -1,0 +1,233 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Discover useful AI tools for writing, studying, coding and productivity with NexaAI.">
+  <title>NexaAI - Discover Your AI Tools</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <header class="navbar">
+    <a href="#" class="logo">
+      <span class="logo-icon">✦</span>
+      Nexa<span>AI</span>
+    </a>
+
+    <nav class="nav-links" id="navLinks">
+      <a href="#home">Home</a>
+      <a href="#tools">Explore Tools</a>
+      <a href="#categories">Categories</a>
+      <a href="#about">About</a>
+    </nav>
+
+    <div class="nav-actions">
+      <button class="login-btn" id="loginBtn">Log in</button>
+      <a href="#tools" class="nav-cta">Explore AI <span>→</span></a>
+    </div>
+
+    <button class="menu-btn" id="menuBtn" aria-label="Toggle menu">☰</button>
+  </header>
+
+  <main>
+
+    <!-- HERO SECTION -->
+    <section class="hero" id="home">
+      <div class="hero-badge">
+        <span class="status-dot"></span>
+        YOUR AI PRODUCTIVITY HUB
+      </div>
+
+      <h1>
+        Discover the power<br>
+        of <span>Artificial Intelligence.</span>
+      </h1>
+
+      <p class="hero-description">
+        Explore powerful AI tools that help you write, learn,
+        create and work smarter. Everything in one place.
+      </p>
+
+      <div class="hero-buttons">
+        <a href="#tools" class="primary-btn">Explore Tools →</a>
+        <a href="#about" class="secondary-btn">Learn More</a>
+      </div>
+
+      <div class="hero-stats">
+        <div>
+          <h3>10+</h3>
+          <p>Useful Tools</p>
+        </div>
+        <div>
+          <h3>5</h3>
+          <p>Categories</p>
+        </div>
+        <div>
+          <h3>Free</h3>
+          <p>To Explore</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEARCH SECTION -->
+    <section class="tools-section" id="tools">
+      <div class="section-heading">
+        <span class="eyebrow">EXPLORE NEXAAI</span>
+        <h2>Find your perfect AI tool.</h2>
+        <p>Discover tools designed to make your everyday work easier.</p>
+      </div>
+
+      <div class="search-box">
+        <span>⌕</span>
+        <input type="text" id="searchInput"
+          placeholder="Search AI tools...">
+        <button id="searchBtn">Search</button>
+      </div>
+
+      <div class="category-filters" id="categories">
+        <button class="filter-btn active" data-category="all">All Tools</button>
+        <button class="filter-btn" data-category="writing">Writing</button>
+        <button class="filter-btn" data-category="education">Education</button>
+        <button class="filter-btn" data-category="productivity">Productivity</button>
+        <button class="filter-btn" data-category="coding">Coding</button>
+        <button class="filter-btn" data-category="creative">Creative</button>
+      </div>
+
+      <!-- TOOL CARDS -->
+      <div class="tools-grid" id="toolsGrid">
+
+        <article class="tool-card" data-category="writing"
+          data-name="ai text writer">
+          <div class="tool-icon purple">✍</div>
+          <span class="tool-tag">WRITING</span>
+          <h3>AI Text Writer</h3>
+          <p>Create ideas, paragraphs and drafts with a helpful writing assistant.</p>
+          <button class="tool-open" data-tool="writer">Open Tool →</button>
+        </article>
+
+        <article class="tool-card" data-category="education"
+          data-name="ai study assistant">
+          <div class="tool-icon blue">🎓</div>
+          <span class="tool-tag">EDUCATION</span>
+          <h3>Study Assistant</h3>
+          <p>Organise study topics and create useful revision plans.</p>
+          <button class="tool-open" data-tool="study">Open Tool →</button>
+        </article>
+
+        <article class="tool-card" data-category="writing"
+          data-name="text summarizer">
+          <div class="tool-icon orange">📝</div>
+          <span class="tool-tag">WRITING</span>
+          <h3>Text Summarizer</h3>
+          <p>Turn long text into shorter, easier-to-read summaries.</p>
+          <button class="tool-open" data-tool="summarizer">Open Tool →</button>
+        </article>
+
+        <article class="tool-card" data-category="coding"
+          data-name="code assistant">
+          <div class="tool-icon green">💻</div>
+          <span class="tool-tag">CODING</span>
+          <h3>Code Assistant</h3>
+          <p>Get coding explanations, ideas and programming help.</p>
+          <button class="tool-open" data-tool="coding">Open Tool →</button>
+        </article>
+
+        <article class="tool-card" data-category="productivity"
+          data-name="daily planner">
+          <div class="tool-icon pink">📅</div>
+          <span class="tool-tag">PRODUCTIVITY</span>
+          <h3>Daily Planner</h3>
+          <p>Organise your tasks and build a productive daily routine.</p>
+          <button class="tool-open" data-tool="planner">Open Tool →</button>
+        </article>
+
+        <article class="tool-card" data-category="creative"
+          data-name="prompt generator">
+          <div class="tool-icon yellow">✨</div>
+          <span class="tool-tag">CREATIVE</span>
+          <h3>Prompt Generator</h3>
+          <p>Create better prompts for AI image and text generators.</p>
+          <button class="tool-open" data-tool="prompt">Open Tool →</button>
+        </article>
+
+      </div>
+
+      <p class="no-results" id="noResults" hidden>
+        No tools found. Try another search.
+      </p>
+    </section>
+
+    <!-- ABOUT SECTION -->
+    <section class="about-section" id="about">
+      <div class="about-content">
+        <span class="eyebrow">WHY NEXAAI?</span>
+        <h2>One platform.<br><span>Endless possibilities.</span></h2>
+        <p>
+          NexaAI brings useful digital tools together in one
+          simple platform. Our mission is to make technology
+          easier and more accessible for everyone.
+        </p>
+        <a href="#tools" class="primary-btn">Discover Tools →</a>
+      </div>
+      <div class="about-visual">
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
+        <div class="ai-symbol">✦</div>
+        <div class="floating-card card-one">✍ Writing</div>
+        <div class="floating-card card-two">💻 Coding</div>
+        <div class="floating-card card-three">🎓 Learning</div>
+      </div>
+    </section>
+
+    <!-- TOOL WORKSPACE -->
+    <section class="workspace" id="workspace" hidden>
+      <div class="workspace-header">
+        <div>
+          <span class="eyebrow">NEXAAI WORKSPACE</span>
+          <h2 id="workspaceTitle">AI Tool</h2>
+        </div>
+        <button id="closeWorkspace" class="close-btn">✕ Close</button>
+      </div>
+
+      <p id="workspaceDescription"></p>
+
+      <textarea id="toolInput"
+        placeholder="Enter your text or instructions here..."></textarea>
+
+      <button id="runTool" class="primary-btn">Run Tool →</button>
+
+      <div class="tool-output">
+        <h3>Output</h3>
+        <div id="toolOutput">Your result will appear here.</div>
+        <button id="copyOutput" class="secondary-btn">Copy Result</button>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+      <a href="#home" class="logo">
+        <span class="logo-icon">✦</span>
+        Nexa<span>AI</span>
+      </a>
+      <p>Making AI easier for everyone.</p>
+      <div class="footer-links">
+        <a href="#home">Home</a>
+        <a href="#tools">Tools</a>
+        <a href="#about">About</a>
+      </div>
+      <p class="copyright">
+        © 2026 NexaAI. All rights reserved.
+      </p>
+    </footer>
+
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
