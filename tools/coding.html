@@ -1,0 +1,27 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coding Assistant - NexaAI</title>
+  <link rel="stylesheet" href="tool.css">
+</head>
+<body>
+  <main class="app">
+    <a class="back" href="../index.html">← Back to Home</a>
+    <div class="icon">💻</div>
+    <h1>Coding Assistant</h1>
+    <p>Explore programming concepts and code examples.</p>
+    <div class="tabs">
+      <button data-mode="Explain Code" class="active">Explain Code</button>
+      <button data-mode="Find a Bug">Find a Bug</button>
+      <button data-mode="Write Code">Write Code</button>
+    </div>
+    <textarea id="prompt" placeholder="Paste code or describe what you want to build..."></textarea>
+    <button class="generate" id="generate">Generate</button>
+    <div id="result" class="result">Your coding response will appear here.</div>
+  </main>
+  <script src="tool.js"></script>
+</body>
+</html>
