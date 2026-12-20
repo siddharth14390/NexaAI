@@ -755,3 +755,170 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
 initializeApp();
 
 console.log("NexaAI complete script loaded!");
+
+/* ===== NEXAAI THREE DOT MENU ===== */
+
+(function () {
+  if (document.getElementById("nexaMenuButton")) return;
+
+  const style = document.createElement("style");
+
+  style.textContent = `
+    #nexaMenuButton {
+      border: 1px solid #e9e4fa;
+      background: white;
+      color: #25213b;
+      border-radius: 12px;
+      width: 42px;
+      height: 42px;
+      font-size: 25px;
+      cursor: pointer;
+    }
+
+    #nexaDropdown {
+      display: none;
+      position: absolute;
+      top: 52px;
+      right: 0;
+      width: 255px;
+      max-height: 75vh;
+      overflow-y: auto;
+      padding: 10px;
+      background: rgba(255,255,255,.97);
+      backdrop-filter: blur(18px);
+      border: 1px solid #eee8ff;
+      border-radius: 18px;
+      box-shadow: 0 15px 45px rgba(65,40,120,.16);
+      z-index: 99999;
+    }
+
+    #nexaDropdown.open { display: block; }
+
+    #nexaDropdown .menu-heading {
+      padding: 10px;
+      color: #8b7cae;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    #nexaDropdown a,
+    #nexaDropdown button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 12px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: #28243b;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    #nexaDropdown a:hover,
+    #nexaDropdown button:hover {
+      background: #f3efff;
+      color: #7655ee;
+    }
+
+    #nexaDropdown .menu-divider {
+      height: 1px;
+      background: #eeeaf6;
+      margin: 7px 4px;
+    }
+  `;
+
+  document.head.appendChild(style);
+
+  const wrapper = document.createElement("div");
+  wrapper.style.cssText =
+    "position:relative;display:inline-block;z-index:99999;";
+
+  const trigger = document.createElement("button");
+  trigger.id = "nexaMenuButton";
+  trigger.type = "button";
+  trigger.textContent = "⋮";
+  trigger.setAttribute("aria-label", "Open menu");
+
+  const menu = document.createElement("div");
+  menu.id = "nexaDropdown";
+
+  menu.innerHTML = `
+    <div class="menu-heading">QUICK MENU</div>
+    <button data-action="dashboard">▦ Dashboard</button>
+    <button data-action="chat">▤ AI Chat</button>
+    <button data-action="history">◷ Chat History</button>
+
+    <div class="menu-divider"></div>
+    <div class="menu-heading">AI TOOLS</div>
+
+    <a href="tools/writer.html">✍️ AI Writer</a>
+    <a href="tools/study.html">📚 Study Assistant</a>
+    <a href="tools/summarizer.html">📝 Summarizer</a>
+    <a href="tools/coding.html">💻 Coding Assistant</a>
+    <a href="tools/planner.html">📅 AI Planner</a>
+    <a href="tools/prompt.html">✨ Prompt Generator</a>
+
+    <div class="menu-divider"></div>
+    <div class="menu-heading">ACCOUNT</div>
+    <button data-action="profile">👤 My Profile</button>
+    <button data-action="logout">↪ Logout</button>
+  `;
+
+  wrapper.append(trigger, menu);
+
+  const target =
+    document.querySelector(".nav-actions") ||
+    document.querySelector(".navbar .container") ||
+    document.querySelector("nav");
+
+  if (target) {
+    target.appendChild(wrapper);
+  } else {
+    wrapper.style.position = "fixed";
+    wrapper.style.top = "15px";
+    wrapper.style.right = "15px";
+    document.body.appendChild(wrapper);
+  }
+
+  trigger.addEventListener("click", (event) => {
+    event.stopPropagation();
+    menu.classList.toggle("open");
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!wrapper.contains(event.target)) {
+      menu.classList.remove("open");
+    }
+  });
+
+  menu.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+
+    const action = button.dataset.action;
+    menu.classList.remove("open");
+
+    if (action === "dashboard") showDashboard();
+    if (action === "chat") {
+      showDashboard();
+      showDashboardPanel("chat");
+    }
+    if (action === "history") {
+      showDashboard();
+      showDashboardPanel("chat");
+      renderChatHistory();
+    }
+    if (action === "profile") {
+      showDashboard();
+      showDashboardPanel("profile");
+    }
+    if (action === "logout") logout();
+  });
+})();
+
