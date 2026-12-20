@@ -1,56 +1,78 @@
 
 /* =========================================
-   NEXAAI - AUTH + DASHBOARD + CHAT SYSTEM
+   NEXAAI - COMPLETE APP SCRIPT
+   Auth + Dashboard + Profile + Chat History
 ========================================= */
 
-// SUPABASE CONFIG
+// 1. SUPABASE CONFIG
+
 const SUPABASE_URL = "https://ztbwfwxkcycmbvnemlgn.supabase.co";
 const SUPABASE_KEY = "sb_publishable_8zPGRSe1EWi0gr2dJB2Fcw_6J530jFJ";
+
+if (!window.supabase) {
+  alert("Supabase library load nahi hui. Internet connection check karo.");
+  throw new Error("Supabase library missing");
+}
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
 
-// AUTH STATE
+// 2. APP STATE
+
 let authMode = "login";
 let currentUser = null;
 let currentConversationId = null;
 let conversations = [];
+let isSending = false;
 
-// ELEMENTS
 const $ = (id) => document.getElementById(id);
 
-const authModal = $("authModal");
-const authForm = $("authForm");
-const authMessage = $("authMessage");
+// 3. VISIBILITY HELPERS
 
-const homePage = $("homePage");
-const dashboardPage = $("dashboardPage");
-const mainFooter = $("mainFooter");
+function setVisible(element, visible) {
+  if (!element) return;
 
-// =========================================
-// AUTH MODAL
-// =========================================
+  element.style.display = visible ? "" : "none";
+  element.classList.toggle("hidden", !visible);
+}
+
+// 4. AUTH MODAL
 
 function openAuthModal(mode = "login") {
   authMode = mode;
 
-  if (authModal) authModal.classList.add("active");
+  const modal = $("authModal");
+  if (!modal) return;
 
-  $("authMessage").textContent = "";
-  $("authSubmit").textContent =
-    mode === "login" ? "Login" : "Create Account";
+  modal.classList.remove("hidden");
+  modal.style.display = "flex";
+  modal.classList.add("active");
 
-  $("authName").style.display =
-    mode === "signup" ? "block" : "none";
+  if ($("authMessage")) $("authMessage").textContent = "";
+
+  if ($("authSubmit")) {
+    $("authSubmit").textContent =
+      mode === "login" ? "Login" : "Create Account";
+  }
+
+  if ($("authName")) {
+    $("authName").style.display =
+      mode === "signup" ? "block" : "none";
+  }
 
   $("loginTab")?.classList.toggle("active", mode === "login");
   $("signupTab")?.classList.toggle("active", mode === "signup");
 }
 
 function closeAuthModal() {
-  authModal?.classList.remove("active");
+  const modal = $("authModal");
+  if (!modal) return;
+
+  modal.classList.remove("active");
+  modal.classList.add("hidden");
+  modal.style.display = "none";
 }
 
 $("loginBtn")?.addEventListener("click", () => {
@@ -67,27 +89,43 @@ $("signupTab")?.addEventListener("click", () => {
   openAuthModal("signup");
 });
 
-authModal?.addEventListener("click", (event) => {
-  if (event.target === authModal) closeAuthModal();
+$("heroLoginBtn")?.addEventListener("click", () => {
+  openAuthModal("login");
 });
 
-// =========================================
-// EMAIL LOGIN / SIGNUP
-// =========================================
+$("workspaceLoginBtn")?.addEventListener("click", () => {
+  openAuthModal("login");
+});
 
-authForm?.addEventListener("submit", async (event) => {
+$("getStartedBtn")?.addEventListener("click", () => {
+  if (currentUser) showDashboard();
+  else openAuthModal("signup");
+});
+
+$("authModal")?.addEventListener("click", (event) => {
+  if (event.target === $("authModal")) closeAuthModal();
+});
+
+// 5. EMAIL LOGIN AND SIGNUP
+
+$("authForm")?.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  const name = $("authName").value.trim();
-  const email = $("authEmail").value.trim();
-  const password = $("authPassword").value;
+  const name = $("authName")?.value.trim() || "";
+  const email = $("authEmail")?.value.trim() || "";
+  const password = $("authPassword")?.value || "";
+  const button = $("authSubmit");
+  const message = $("authMessage");
 
-  const submitButton = $("authSubmit");
+  if (!email || !password) {
+    if (message) message.textContent = "Email and password required.";
+    return;
+  }
 
-  submitButton.disabled = true;
-  submitButton.textContent = "Please wait...";
-
-  authMessage.textContent = "";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Please wait...";
+  }
 
   try {
     let result;
@@ -97,9 +135,7 @@ authForm?.addEventListener("submit", async (event) => {
         email,
         password,
         options: {
-          data: {
-            full_name: name
-          },
+          data: { full_name: name },
           emailRedirectTo: window.location.origin + "/NexaAI/"
         }
       });
@@ -113,25 +149,29 @@ authForm?.addEventListener("submit", async (event) => {
     if (result.error) throw result.error;
 
     if (authMode === "signup" && !result.data.session) {
-      authMessage.textContent =
-        "Account created! Please verify your email first.";
-    } else {
-      authMessage.textContent = "Login successful!";
-      closeAuthModal();
+      if (message) {
+        message.textContent =
+          "Account created! Please verify your email.";
+      }
+      return;
     }
 
+    currentUser = result.data.user;
+    closeAuthModal();
+    await enterDashboard();
+
   } catch (error) {
-    authMessage.textContent = error.message;
+    if (message) message.textContent = error.message;
   } finally {
-    submitButton.disabled = false;
-    submitButton.textContent =
-      authMode === "login" ? "Login" : "Create Account";
+    if (button) {
+      button.disabled = false;
+      button.textContent =
+        authMode === "login" ? "Login" : "Create Account";
+    }
   }
 });
 
-// =========================================
-// GOOGLE LOGIN
-// =========================================
+// 6. GOOGLE LOGIN
 
 $("googleLoginBtn")?.addEventListener("click", async () => {
   try {
@@ -145,18 +185,35 @@ $("googleLoginBtn")?.addEventListener("click", async () => {
     if (error) throw error;
 
   } catch (error) {
-    authMessage.textContent = error.message;
+    if ($("authMessage")) {
+      $("authMessage").textContent = error.message;
+    }
   }
 });
 
-// =========================================
-// DASHBOARD NAVIGATION
-// =========================================
+// 7. HOME AND DASHBOARD
 
 function showHome() {
-  if (homePage) homePage.style.display = "block";
-  if (dashboardPage) dashboardPage.style.display = "none";
-  if (mainFooter) mainFooter.style.display = "block";
+  setVisible($("homePage"), true);
+  setVisible($("dashboardPage"), false);
+  setVisible($("mainFooter"), true);
+
+  setVisible($("loginBtn"), !currentUser);
+  setVisible($("dashboardBtn"), !!currentUser);
+  setVisible($("logoutBtn"), !!currentUser);
+}
+
+async function enterDashboard() {
+  if (!currentUser) return;
+
+  setVisible($("homePage"), false);
+  setVisible($("dashboardPage"), true);
+  setVisible($("mainFooter"), false);
+
+  updateUserDetails();
+  showDashboardPanel("overview");
+
+  await loadDashboardData();
 }
 
 function showDashboard() {
@@ -165,49 +222,52 @@ function showDashboard() {
     return;
   }
 
-  if (homePage) homePage.style.display = "none";
-  if (dashboardPage) dashboardPage.style.display = "block";
-  if (mainFooter) mainFooter.style.display = "none";
-
-  showDashboardPanel("overview");
-  updateUserDetails();
-  loadDashboardData();
+  enterDashboard();
 }
 
+// 8. DASHBOARD PANELS
+
 function showDashboardPanel(panel) {
-  document.querySelectorAll(".dashboard-panel").forEach((item) => {
+  const panels = document.querySelectorAll(".dashboard-panel");
+
+  panels.forEach((item) => {
     item.style.display = "none";
+    item.classList.add("hidden");
   });
 
-  const selectedPanel = $(panel + "Panel");
-  if (selectedPanel) selectedPanel.style.display = "block";
+  const selected = $(panel + "Panel");
+
+  if (selected) {
+    selected.style.display = "block";
+    selected.classList.remove("hidden");
+  }
 
   if (panel === "chat") {
     $("chatInput")?.focus();
   }
+
+  const activeButtons = {
+    overview: $("dashboardHomeBtn"),
+    chat: $("openChatBtn"),
+    profile: $("profileBtn")
+  };
+
+  Object.values(activeButtons).forEach((button) => {
+    button?.classList.remove("active");
+  });
+
+  activeButtons[panel]?.classList.add("active");
 }
 
 $("dashboardBtn")?.addEventListener("click", showDashboard);
 
-$("startChatBtn")?.addEventListener("click", () => {
-  startNewChat();
-});
-
-$("newChatBtn")?.addEventListener("click", () => {
-  startNewChat();
-});
-
-$("chatNewBtn")?.addEventListener("click", () => {
-  startNewChat();
+$("dashboardHomeBtn")?.addEventListener("click", async () => {
+  showDashboardPanel("overview");
+  await loadDashboardData();
 });
 
 $("openChatBtn")?.addEventListener("click", () => {
   showDashboardPanel("chat");
-});
-
-$("dashboardHomeBtn")?.addEventListener("click", () => {
-  showDashboardPanel("overview");
-  loadDashboardData();
 });
 
 $("profileBtn")?.addEventListener("click", () => {
@@ -216,12 +276,14 @@ $("profileBtn")?.addEventListener("click", () => {
 
 $("viewAllChatsBtn")?.addEventListener("click", () => {
   showDashboardPanel("chat");
-  loadChatHistory();
+  renderChatHistory();
 });
 
-// =========================================
-// USER DETAILS
-// =========================================
+$("startChatBtn")?.addEventListener("click", startNewChat);
+$("newChatBtn")?.addEventListener("click", startNewChat);
+$("chatNewBtn")?.addEventListener("click", startNewChat);
+
+// 9. USER PROFILE DISPLAY
 
 function updateUserDetails() {
   if (!currentUser) return;
@@ -229,15 +291,13 @@ function updateUserDetails() {
   const name =
     currentUser.user_metadata?.full_name ||
     currentUser.user_metadata?.name ||
-    currentUser.email.split("@")[0];
+    currentUser.email?.split("@")[0] ||
+    "User";
 
-  const email = currentUser.email;
+  const email = currentUser.email || "";
   const initial = name.charAt(0).toUpperCase();
 
-  if ($("userInfo")) {
-    $("userInfo").textContent = name;
-  }
-
+  if ($("userInfo")) $("userInfo").textContent = name;
   if ($("dashboardWelcome")) {
     $("dashboardWelcome").textContent = "Welcome, " + name + "!";
   }
@@ -246,26 +306,19 @@ function updateUserDetails() {
     $("dashboardAvatar").textContent = initial;
   }
 
-  if ($("profileName")) {
-    $("profileName").textContent = name;
-  }
-
-  if ($("profileEmail")) {
-    $("profileEmail").textContent = email;
-  }
-
   if ($("profileAvatar")) {
     $("profileAvatar").textContent = initial;
   }
 
-  if ($("loginBtn")) $("loginBtn").style.display = "none";
-  if ($("dashboardBtn")) $("dashboardBtn").style.display = "inline-block";
-  if ($("logoutBtn")) $("logoutBtn").style.display = "inline-block";
+  if ($("profileName")) $("profileName").textContent = name;
+  if ($("profileEmail")) $("profileEmail").textContent = email;
+
+  setVisible($("loginBtn"), false);
+  setVisible($("dashboardBtn"), true);
+  setVisible($("logoutBtn"), true);
 }
 
-// =========================================
-// LOGOUT
-// =========================================
+// 10. LOGOUT
 
 async function logout() {
   const { error } = await supabaseClient.auth.signOut();
@@ -280,19 +333,13 @@ async function logout() {
   conversations = [];
 
   showHome();
-
-  if ($("loginBtn")) $("loginBtn").style.display = "inline-block";
-  if ($("dashboardBtn")) $("dashboardBtn").style.display = "none";
-  if ($("logoutBtn")) $("logoutBtn").style.display = "none";
 }
 
 $("logoutBtn")?.addEventListener("click", logout);
 $("dashboardLogoutBtn")?.addEventListener("click", logout);
 $("profileLogoutBtn")?.addEventListener("click", logout);
 
-// =========================================
-// DASHBOARD DATA
-// =========================================
+// 11. LOAD DASHBOARD DATA
 
 async function loadDashboardData() {
   if (!currentUser) return;
@@ -304,7 +351,7 @@ async function loadDashboardData() {
     .order("updated_at", { ascending: false });
 
   if (error) {
-    console.error(error);
+    console.error("Conversation error:", error.message);
     return;
   }
 
@@ -322,14 +369,14 @@ async function loadDashboardData() {
     .select("id", { count: "exact", head: true })
     .eq("user_id", currentUser.id);
 
-  if (!countError && $("totalMessages")) {
+  if (countError) {
+    console.error("Message count error:", countError.message);
+  } else if ($("totalMessages")) {
     $("totalMessages").textContent = count ?? 0;
   }
 }
 
-// =========================================
-// CHAT HISTORY
-// =========================================
+// 12. CHAT HISTORY
 
 function renderChatHistory() {
   const list = $("chatHistoryList");
@@ -339,14 +386,15 @@ function renderChatHistory() {
 
   if (conversations.length === 0) {
     const empty = document.createElement("p");
-    empty.textContent = "No chats yet";
     empty.className = "history-empty";
+    empty.textContent = "No chats yet";
     list.appendChild(empty);
     return;
   }
 
   conversations.forEach((chat) => {
     const button = document.createElement("button");
+    button.type = "button";
     button.className = "history-item";
     button.textContent = chat.title || "New Chat";
 
@@ -370,6 +418,7 @@ function renderRecentChats() {
 
   conversations.slice(0, 5).forEach((chat) => {
     const button = document.createElement("button");
+    button.type = "button";
     button.className = "recent-chat-item";
     button.textContent = chat.title || "New Chat";
 
@@ -381,9 +430,7 @@ function renderRecentChats() {
   });
 }
 
-// =========================================
-// NEW CHAT
-// =========================================
+// 13. NEW CHAT
 
 function startNewChat() {
   if (!currentUser) {
@@ -397,24 +444,24 @@ function startNewChat() {
     $("currentChatTitle").textContent = "New Chat";
   }
 
-  const messages = $("chatMessages");
+  const container = $("chatMessages");
 
-  if (messages) {
-    messages.replaceChildren();
+  if (container) {
+    container.replaceChildren();
 
-    const emptyState = document.createElement("div");
-    emptyState.id = "chatEmptyState";
-    emptyState.className = "chat-empty-state";
+    const empty = document.createElement("div");
+    empty.id = "chatEmptyState";
+    empty.className = "chat-empty-state";
 
     const heading = document.createElement("h2");
     heading.textContent = "Start a new chat";
 
     const paragraph = document.createElement("p");
     paragraph.textContent =
-      "Your messages will be saved. AI replies will be enabled later.";
+      "Send a message. Your conversation will be saved.";
 
-    emptyState.append(heading, paragraph);
-    messages.appendChild(emptyState);
+    empty.append(heading, paragraph);
+    container.appendChild(empty);
   }
 
   if ($("chatInput")) $("chatInput").value = "";
@@ -423,16 +470,14 @@ function startNewChat() {
   showDashboardPanel("chat");
 }
 
-// =========================================
-// OPEN EXISTING CONVERSATION
-// =========================================
+// 14. OPEN OLD CONVERSATION
 
-async function openConversation(conversationId) {
-  currentConversationId = conversationId;
+async function openConversation(id) {
+  if (!currentUser) return;
 
-  const conversation = conversations.find(
-    (item) => item.id === conversationId
-  );
+  currentConversationId = id;
+
+  const conversation = conversations.find((item) => item.id === id);
 
   if ($("currentChatTitle")) {
     $("currentChatTitle").textContent =
@@ -450,12 +495,12 @@ async function openConversation(conversationId) {
   const { data, error } = await supabaseClient
     .from("messages")
     .select("*")
-    .eq("conversation_id", conversationId)
+    .eq("conversation_id", id)
     .eq("user_id", currentUser.id)
     .order("created_at", { ascending: true });
 
   if (error) {
-    alert("Could not load messages: " + error.message);
+    alert("Could not load chat: " + error.message);
     return;
   }
 
@@ -467,13 +512,7 @@ async function openConversation(conversationId) {
   data.forEach((message) => {
     renderMessage(message.content, message.role);
   });
-
-  container.scrollTop = container.scrollHeight;
 }
-
-// =========================================
-// EMPTY CHAT MESSAGE
-// =========================================
 
 function showEmptyChatMessage() {
   const container = $("chatMessages");
@@ -481,26 +520,17 @@ function showEmptyChatMessage() {
 
   const empty = document.createElement("div");
   empty.className = "chat-empty-state";
+  empty.textContent = "This chat is empty. Send a message to begin.";
 
-  const heading = document.createElement("h2");
-  heading.textContent = "Your chat is empty";
-
-  const paragraph = document.createElement("p");
-  paragraph.textContent = "Send a message to get started.";
-
-  empty.append(heading, paragraph);
   container.appendChild(empty);
 }
 
-// =========================================
-// RENDER MESSAGE
-// =========================================
+// 15. DISPLAY MESSAGE
 
 function renderMessage(content, role) {
   const container = $("chatMessages");
   if (!container) return;
 
-  $("chatEmptyState")?.remove();
   container.querySelector(".chat-empty-state")?.remove();
 
   const message = document.createElement("div");
@@ -516,13 +546,9 @@ function renderMessage(content, role) {
   container.scrollTop = container.scrollHeight;
 }
 
-// =========================================
-// SEND AND SAVE MESSAGE
-// =========================================
+// 16. SEND AND SAVE MESSAGE
 
-const chatForm = $("chatForm");
-
-chatForm?.addEventListener("submit", async (event) => {
+$("chatForm")?.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   if (!currentUser) {
@@ -530,29 +556,31 @@ chatForm?.addEventListener("submit", async (event) => {
     return;
   }
 
-  const input = $("chatInput");
-  const content = input.value.trim();
+  if (isSending) return;
 
+  const input = $("chatInput");
+  const button = $("sendMessageBtn");
+
+  const content = input?.value.trim();
   if (!content) return;
 
-  const sendButton = $("sendMessageBtn");
-  sendButton.disabled = true;
+  isSending = true;
+  if (button) button.disabled = true;
 
   try {
     let conversationId = currentConversationId;
 
-    // Create conversation on first message
+    // Create conversation if this is a new chat
     if (!conversationId) {
-      const title =
-        content.length > 35
-          ? content.substring(0, 35) + "..."
-          : content;
+      const title = content.length > 40
+        ? content.substring(0, 40) + "..."
+        : content;
 
       const { data, error } = await supabaseClient
         .from("conversations")
         .insert({
           user_id: currentUser.id,
-          title: title
+          title
         })
         .select()
         .single();
@@ -561,9 +589,13 @@ chatForm?.addEventListener("submit", async (event) => {
 
       conversationId = data.id;
       currentConversationId = data.id;
+
+      if ($("currentChatTitle")) {
+        $("currentChatTitle").textContent = title;
+      }
     }
 
-    // Save user message
+    // Save actual user message
     const { data: savedMessage, error: messageError } =
       await supabaseClient
         .from("messages")
@@ -571,14 +603,14 @@ chatForm?.addEventListener("submit", async (event) => {
           conversation_id: conversationId,
           user_id: currentUser.id,
           role: "user",
-          content: content
+          content
         })
         .select()
         .single();
 
     if (messageError) throw messageError;
 
-    // Update conversation time
+    // Update last activity
     const { error: updateError } = await supabaseClient
       .from("conversations")
       .update({
@@ -591,49 +623,41 @@ chatForm?.addEventListener("submit", async (event) => {
 
     renderMessage(savedMessage.content, "user");
 
-    if ($("currentChatTitle")) {
-      const conversation = conversations.find(
-        (item) => item.id === conversationId
-      );
-
-      $("currentChatTitle").textContent =
-        conversation?.title || content.substring(0, 35);
-    }
-
     input.value = "";
 
     await loadDashboardData();
 
-    // No fake AI response: OpenAI will be connected later.
-    console.info("Message saved successfully.");
+    console.log("Message saved successfully.");
 
   } catch (error) {
+    console.error(error);
     alert("Message save nahi hua: " + error.message);
   } finally {
-    sendButton.disabled = false;
-    input.focus();
+    isSending = false;
+    if (button) button.disabled = false;
+    input?.focus();
   }
 });
 
-// =========================================
-// CHAT SUGGESTIONS
-// =========================================
+// 17. CHAT SUGGESTIONS
 
-document.querySelectorAll(".suggestion").forEach((button) => {
+document.querySelectorAll(".suggestion, .suggestion-btn").forEach((button) => {
   button.addEventListener("click", () => {
-    if ($("chatInput")) {
-      $("chatInput").value = button.textContent.trim();
-      $("chatInput").focus();
-    }
+    const input = $("chatInput");
+    if (!input) return;
+
+    input.value =
+      button.dataset.prompt || button.textContent.trim();
+
+    input.focus();
   });
 });
 
-// =========================================
-// SEARCH + CATEGORY FILTERS
-// =========================================
+// 18. SEARCH AND FILTERS
 
 const searchInput = $("searchInput");
 const searchBtn = $("searchBtn");
+
 const toolCards = document.querySelectorAll(".tool-card");
 const filterButtons = document.querySelectorAll(".filter-btn");
 
@@ -641,32 +665,30 @@ let activeCategory = "all";
 
 function filterTools() {
   const query = searchInput?.value.toLowerCase().trim() || "";
+  let visibleCount = 0;
 
   toolCards.forEach((card) => {
-    const title = card.textContent.toLowerCase();
+    const text = card.textContent.toLowerCase();
     const category = card.dataset.category || "all";
 
-    const matchesSearch = title.includes(query);
+    const matchesText = text.includes(query);
     const matchesCategory =
-      activeCategory === "all" ||
-      category === activeCategory;
+      activeCategory === "all" || category === activeCategory;
 
-    card.style.display =
-      matchesSearch && matchesCategory ? "block" : "none";
+    const visible = matchesText && matchesCategory;
+
+    card.style.display = visible ? "" : "none";
+
+    if (visible) visibleCount++;
   });
-
-  const visibleCards = [...toolCards].some(
-    (card) => card.style.display !== "none"
-  );
 
   if ($("noResults")) {
     $("noResults").style.display =
-      visibleCards ? "none" : "block";
+      visibleCount ? "none" : "block";
   }
 }
 
 searchBtn?.addEventListener("click", filterTools);
-
 searchInput?.addEventListener("input", filterTools);
 
 filterButtons.forEach((button) => {
@@ -680,180 +702,56 @@ filterButtons.forEach((button) => {
   });
 });
 
-// =========================================
-// MOBILE MENU
-// =========================================
+// 19. MOBILE MENU
 
 $("menuToggle")?.addEventListener("click", () => {
   $("navLinks")?.classList.toggle("active");
 });
 
-// =========================================
-// AUTH SESSION
-// =========================================
+// 20. SESSION INITIALIZATION
 
 async function initializeApp() {
-  const { data, error } = await supabaseClient.auth.getSession();
+  try {
+    const { data, error } =
+      await supabaseClient.auth.getSession();
 
-  if (error) {
-    console.error(error);
-    return;
-  }
+    if (error) throw error;
 
-  currentUser = data.session?.user || null;
+    currentUser = data.session?.user || null;
 
-  if (currentUser) {
-    updateUserDetails();
-    showDashboard();
-  } else {
+    if (currentUser) {
+      await enterDashboard();
+    } else {
+      showHome();
+    }
+
+  } catch (error) {
+    console.error("Initialization error:", error);
     showHome();
-
-    if ($("loginBtn")) $("loginBtn").style.display = "inline-block";
-    if ($("dashboardBtn")) $("dashboardBtn").style.display = "none";
-    if ($("logoutBtn")) $("logoutBtn").style.display = "none";
   }
 }
 
+// Auth changes
 supabaseClient.auth.onAuthStateChange((event, session) => {
   currentUser = session?.user || null;
 
   if (event === "SIGNED_IN" && currentUser) {
     closeAuthModal();
-    updateUserDetails();
-    showDashboard();
+
+    // Avoid duplicate dashboard load during initial page load
+    enterDashboard();
   }
 
   if (event === "SIGNED_OUT") {
     currentUser = null;
+    currentConversationId = null;
+    conversations = [];
     showHome();
   }
 });
 
-// =========================================
-// START APP
-// =========================================
+// 21. START
 
 initializeApp();
 
-console.log("NexaAI dashboard system loaded!");
-
-/* ===== NEXAAI VISIBILITY HOTFIX ===== */
-
-function showHome() {
-  homePage?.classList.remove("hidden");
-  dashboardPage?.classList.add("hidden");
-  mainFooter?.classList.remove("hidden");
-}
-
-function showDashboard() {
-  if (!currentUser) {
-    openAuthModal("login");
-    return;
-  }
-
-  homePage?.classList.add("hidden");
-  dashboardPage?.classList.remove("hidden");
-  mainFooter?.classList.add("hidden");
-
-  showDashboardPanel("overview");
-  updateUserDetails();
-  loadDashboardData();
-}
-
-function showDashboardPanel(panel) {
-  document.querySelectorAll(".dashboard-panel").forEach((item) => {
-    item.classList.add("hidden");
-  });
-
-  const selected = $(panel + "Panel");
-
-  if (selected) selected.classList.remove("hidden");
-
-  document.querySelectorAll(".sidebar-link").forEach((item) => {
-    item.classList.remove("active");
-  });
-
-  const activeButton = {
-    overview: $("dashboardHomeBtn"),
-    chat: $("openChatBtn"),
-    profile: $("profileBtn")
-  }[panel];
-
-  activeButton?.classList.add("active");
-}
-
-function openAuthModal(mode = "login") {
-  authMode = mode;
-  authModal?.classList.remove("hidden");
-  authModal?.classList.add("active");
-
-  if (authMessage) authMessage.textContent = "";
-
-  if ($("authSubmit")) {
-    $("authSubmit").textContent =
-      mode === "login" ? "Login" : "Create Account";
-  }
-
-  $("authName")?.classList.toggle("hidden", mode !== "signup");
-  $("nameLabel")?.classList.toggle("hidden", mode !== "signup");
-
-  $("loginTab")?.classList.toggle("active", mode === "login");
-  $("signupTab")?.classList.toggle("active", mode === "signup");
-}
-
-function closeAuthModal() {
-  authModal?.classList.remove("active");
-  authModal?.classList.add("hidden");
-}
-
-function updateUserDetails() {
-  if (!currentUser) return;
-
-  const name =
-    currentUser.user_metadata?.full_name ||
-    currentUser.user_metadata?.name ||
-    currentUser.email.split("@")[0];
-
-  const email = currentUser.email;
-  const initial = name.charAt(0).toUpperCase();
-
-  if ($("userInfo")) $("userInfo").textContent = name;
-  if ($("dashboardWelcome")) {
-    $("dashboardWelcome").textContent = "Welcome, " + name + "!";
-  }
-
-  if ($("dashboardAvatar")) $("dashboardAvatar").textContent = initial;
-  if ($("profileAvatar")) $("profileAvatar").textContent = initial;
-  if ($("profileName")) $("profileName").textContent = name;
-  if ($("profileEmail")) $("profileEmail").textContent = email;
-  if ($("profileFullName")) $("profileFullName").textContent = name;
-  if ($("profileEmailDetail")) {
-    $("profileEmailDetail").textContent = email;
-  }
-
-  $("loginBtn")?.classList.add("hidden");
-  $("dashboardBtn")?.classList.remove("hidden");
-  $("logoutBtn")?.classList.remove("hidden");
-}
-
-function loadChatHistory() {
-  renderChatHistory();
-}
-
-// Hero and workspace login buttons
-$("heroLoginBtn")?.addEventListener("click", () => openAuthModal("login"));
-$("workspaceLoginBtn")?.addEventListener("click", () => openAuthModal("login"));
-
-// Correct suggestion selectors
-document.querySelectorAll(".suggestion-btn").forEach((button) => {
-  button.addEventListener("click", () => {
-    const input = $("chatInput");
-    if (!input) return;
-
-    input.value = button.dataset.prompt || button.textContent.trim();
-    input.focus();
-  });
-});
-
-console.log("NexaAI visibility hotfix loaded!");
-
+console.log("NexaAI complete script loaded!");
