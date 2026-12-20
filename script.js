@@ -736,3 +736,124 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
 initializeApp();
 
 console.log("NexaAI dashboard system loaded!");
+
+/* ===== NEXAAI VISIBILITY HOTFIX ===== */
+
+function showHome() {
+  homePage?.classList.remove("hidden");
+  dashboardPage?.classList.add("hidden");
+  mainFooter?.classList.remove("hidden");
+}
+
+function showDashboard() {
+  if (!currentUser) {
+    openAuthModal("login");
+    return;
+  }
+
+  homePage?.classList.add("hidden");
+  dashboardPage?.classList.remove("hidden");
+  mainFooter?.classList.add("hidden");
+
+  showDashboardPanel("overview");
+  updateUserDetails();
+  loadDashboardData();
+}
+
+function showDashboardPanel(panel) {
+  document.querySelectorAll(".dashboard-panel").forEach((item) => {
+    item.classList.add("hidden");
+  });
+
+  const selected = $(panel + "Panel");
+
+  if (selected) selected.classList.remove("hidden");
+
+  document.querySelectorAll(".sidebar-link").forEach((item) => {
+    item.classList.remove("active");
+  });
+
+  const activeButton = {
+    overview: $("dashboardHomeBtn"),
+    chat: $("openChatBtn"),
+    profile: $("profileBtn")
+  }[panel];
+
+  activeButton?.classList.add("active");
+}
+
+function openAuthModal(mode = "login") {
+  authMode = mode;
+  authModal?.classList.remove("hidden");
+  authModal?.classList.add("active");
+
+  if (authMessage) authMessage.textContent = "";
+
+  if ($("authSubmit")) {
+    $("authSubmit").textContent =
+      mode === "login" ? "Login" : "Create Account";
+  }
+
+  $("authName")?.classList.toggle("hidden", mode !== "signup");
+  $("nameLabel")?.classList.toggle("hidden", mode !== "signup");
+
+  $("loginTab")?.classList.toggle("active", mode === "login");
+  $("signupTab")?.classList.toggle("active", mode === "signup");
+}
+
+function closeAuthModal() {
+  authModal?.classList.remove("active");
+  authModal?.classList.add("hidden");
+}
+
+function updateUserDetails() {
+  if (!currentUser) return;
+
+  const name =
+    currentUser.user_metadata?.full_name ||
+    currentUser.user_metadata?.name ||
+    currentUser.email.split("@")[0];
+
+  const email = currentUser.email;
+  const initial = name.charAt(0).toUpperCase();
+
+  if ($("userInfo")) $("userInfo").textContent = name;
+  if ($("dashboardWelcome")) {
+    $("dashboardWelcome").textContent = "Welcome, " + name + "!";
+  }
+
+  if ($("dashboardAvatar")) $("dashboardAvatar").textContent = initial;
+  if ($("profileAvatar")) $("profileAvatar").textContent = initial;
+  if ($("profileName")) $("profileName").textContent = name;
+  if ($("profileEmail")) $("profileEmail").textContent = email;
+  if ($("profileFullName")) $("profileFullName").textContent = name;
+  if ($("profileEmailDetail")) {
+    $("profileEmailDetail").textContent = email;
+  }
+
+  $("loginBtn")?.classList.add("hidden");
+  $("dashboardBtn")?.classList.remove("hidden");
+  $("logoutBtn")?.classList.remove("hidden");
+}
+
+function loadChatHistory() {
+  renderChatHistory();
+}
+
+// Hero and workspace login buttons
+$("heroLoginBtn")?.addEventListener("click", () => openAuthModal("login"));
+$("workspaceLoginBtn")?.addEventListener("click", () => openAuthModal("login"));
+
+// Correct suggestion selectors
+document.querySelectorAll(".suggestion-btn").forEach((button) => {
+  button.addEventListener("click", () => {
+    const input = $("chatInput");
+    if (!input) return;
+
+    input.value = button.dataset.prompt || button.textContent.trim();
+    input.focus();
+  });
+});
+
+console.log("NexaAI visibility hotfix loaded!");
+
