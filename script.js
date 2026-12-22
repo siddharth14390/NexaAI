@@ -641,7 +641,7 @@ $("chatForm")?.addEventListener("submit", async (event) => {
     // Connect to Gemini through Supabase Edge Function
     const { data: aiData, error: aiError } =
       await supabaseClient.functions.invoke(
-        "nexaai-chat",
+        "super-responder",
         {
           body: {
             message: content,
