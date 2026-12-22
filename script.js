@@ -922,3 +922,396 @@ console.log("NexaAI complete script loaded!");
   });
 })();
 
+
+/* =========================================
+   NEXAAI - CAMERA + FILE ATTACHMENTS
+   Original design preserved
+========================================= */
+
+(function () {
+  const form = document.getElementById("chatForm");
+  const input = document.getElementById("chatInput");
+  const sendButton = document.getElementById("sendMessageBtn");
+
+  if (!form || !input || !sendButton) return;
+
+  let selectedFile = null;
+  let previewURL = null;
+  let attachmentBusy = false;
+
+  // Add attachment controls
+  const controls = document.createElement("div");
+  controls.id = "nexaAttachmentControls";
+
+  controls.innerHTML = `
+    <div class="nexa-attachment-actions">
+      <button type="button" id="nexaCameraBtn" title="Take a photo">
+        📷 Camera
+      </button>
+
+      <button type="button" id="nexaFileBtn" title="Choose a file">
+        📎 Files
+      </button>
+    </div>
+
+    <input
+      type="file"
+      id="nexaCameraInput"
+      accept="image/*"
+      capture="environment"
+      hidden
+    >
+
+    <input
+      type="file"
+      id="nexaFileInput"
+      accept="image/*,.pdf,.doc,.docx,.txt,.csv"
+      hidden
+    >
+
+    <div id="nexaAttachmentPreview" hidden></div>
+  `;
+
+  form.parentNode.insertBefore(controls, form);
+
+  // Attachment styling
+  const style = document.createElement("style");
+
+  style.textContent = `
+    #nexaAttachmentControls {
+      width: 100%;
+      margin-bottom: 10px;
+    }
+
+    .nexa-attachment-actions {
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+
+    .nexa-attachment-actions button {
+      border: 1px solid #e8e2fa;
+      background: #fff;
+      color: #6040d6;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .2s;
+    }
+
+    .nexa-attachment-actions button:hover {
+      background: #f3efff;
+      border-color: #7655ee;
+    }
+
+    #nexaAttachmentPreview {
+      margin-top: 12px;
+      padding: 12px;
+      background: #f8f6ff;
+      border: 1px solid #e8e2fa;
+      border-radius: 13px;
+      max-width: 320px;
+    }
+
+    .nexa-preview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .nexa-preview-name {
+      font-size: 13px;
+      color: #28243b;
+      overflow-wrap: anywhere;
+    }
+
+    #nexaRemoveAttachment {
+      border: 0;
+      background: #eee8ff;
+      color: #6040d6;
+      border-radius: 8px;
+      padding: 5px 9px;
+      cursor: pointer;
+    }
+
+    .nexa-preview-image {
+      display: block;
+      max-width: 100%;
+      max-height: 180px;
+      object-fit: contain;
+      margin-top: 10px;
+      border-radius: 9px;
+    }
+
+    .nexa-chat-attachment {
+      margin-top: 8px;
+      padding: 10px;
+      background: #f5f1ff;
+      border: 1px solid #e7defc;
+      border-radius: 10px;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .nexa-chat-attachment img {
+      display: block;
+      max-width: 220px;
+      max-height: 180px;
+      margin-top: 8px;
+      border-radius: 9px;
+    }
+
+    .nexa-chat-attachment a {
+      color: #6040d6;
+      font-weight: 600;
+    }
+
+    @media(max-width: 600px) {
+      .nexa-attachment-actions button {
+        padding: 9px 12px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+
+  const cameraInput = document.getElementById("nexaCameraInput");
+  const fileInput = document.getElementById("nexaFileInput");
+  const preview = document.getElementById("nexaAttachmentPreview");
+
+  document.getElementById("nexaCameraBtn")
+    .addEventListener("click", () => cameraInput.click());
+
+  document.getElementById("nexaFileBtn")
+    .addEventListener("click", () => fileInput.click());
+
+  function clearAttachment() {
+    selectedFile = null;
+
+    if (previewURL) {
+      URL.revokeObjectURL(previewURL);
+      previewURL = null;
+    }
+
+    cameraInput.value = "";
+    fileInput.value = "";
+    preview.replaceChildren();
+    preview.hidden = true;
+  }
+
+  function selectAttachment(file) {
+    if (!file) return;
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "text/plain",
+      "text/csv"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      alert("Ye file type supported nahi hai.");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert("File 10 MB se chhoti honi chahiye.");
+      return;
+    }
+
+    clearAttachment();
+    selectedFile = file;
+
+    preview.hidden = false;
+
+    const top = document.createElement("div");
+    top.className = "nexa-preview-top";
+
+    const name = document.createElement("span");
+    name.className = "nexa-preview-name";
+    name.textContent = "📎 " + file.name;
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.id = "nexaRemoveAttachment";
+    remove.textContent = "Remove";
+
+    remove.addEventListener("click", clearAttachment);
+
+    top.append(name, remove);
+    preview.appendChild(top);
+
+    if (file.type.startsWith("image/")) {
+      previewURL = URL.createObjectURL(file);
+
+      const image = document.createElement("img");
+      image.className = "nexa-preview-image";
+      image.src = previewURL;
+      image.alt = "Selected image preview";
+
+      preview.appendChild(image);
+    }
+  }
+
+  cameraInput.addEventListener("change", () => {
+    selectAttachment(cameraInput.files[0]);
+  });
+
+  fileInput.addEventListener("change", () => {
+    selectAttachment(fileInput.files[0]);
+  });
+
+  // Allow sending an attachment without text
+  input.required = false;
+
+  function renderAttachmentInChat(file, url) {
+    const container = document.getElementById("chatMessages");
+    if (!container) return;
+
+    const message = document.createElement("div");
+    message.className = "chat-message user";
+
+    const bubble = document.createElement("div");
+    bubble.className = "message-bubble";
+
+    const attachment = document.createElement("div");
+    attachment.className = "nexa-chat-attachment";
+
+    const label = document.createElement("div");
+    label.textContent = "📎 " + file.name;
+
+    attachment.appendChild(label);
+
+    if (file.type.startsWith("image/")) {
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = file.name;
+      attachment.appendChild(image);
+    }
+
+    bubble.appendChild(attachment);
+    message.appendChild(bubble);
+    container.appendChild(message);
+
+    container.scrollTop = container.scrollHeight;
+  }
+
+  // Capture submit before the original text-only handler
+  form.addEventListener("submit", async (event) => {
+    if (!selectedFile) return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    if (!currentUser) {
+      openAuthModal("login");
+      return;
+    }
+
+    if (attachmentBusy || isSending) return;
+
+    const file = selectedFile;
+    const messageText = input.value.trim();
+
+    attachmentBusy = true;
+    isSending = true;
+    sendButton.disabled = true;
+
+    let savedURL = null;
+
+    try {
+      let conversationId = currentConversationId;
+
+      // Create conversation if needed
+      if (!conversationId) {
+        const title = messageText
+          ? messageText.substring(0, 40)
+          : file.name.substring(0, 40);
+
+        const { data, error } = await supabaseClient
+          .from("conversations")
+          .insert({
+            user_id: currentUser.id,
+            title
+          })
+          .select()
+          .single();
+
+        if (error) throw error;
+
+        conversationId = data.id;
+        currentConversationId = data.id;
+
+        if (document.getElementById("currentChatTitle")) {
+          document.getElementById("currentChatTitle").textContent = title;
+        }
+      }
+
+      // Save message text and attachment filename
+      const savedContent =
+        (messageText ? messageText + "\n" : "") +
+        "[Attachment: " + file.name + "]";
+
+      const { error: messageError } = await supabaseClient
+        .from("messages")
+        .insert({
+          conversation_id: conversationId,
+          user_id: currentUser.id,
+          role: "user",
+          content: savedContent
+        });
+
+      if (messageError) throw messageError;
+
+      const { error: updateError } = await supabaseClient
+        .from("conversations")
+        .update({
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", conversationId)
+        .eq("user_id", currentUser.id);
+
+      if (updateError) throw updateError;
+
+      // Show text
+      if (messageText) {
+        renderMessage(messageText, "user");
+      }
+
+      // Show attachment in current session
+      if (file.type.startsWith("image/")) {
+        savedURL = URL.createObjectURL(file);
+      }
+
+      renderAttachmentInChat(file, savedURL);
+
+      input.value = "";
+      clearAttachment();
+
+      await loadDashboardData();
+
+      console.log("Attachment message saved.");
+
+    } catch (error) {
+      console.error("Attachment error:", error);
+      alert("Message save nahi hua: " + error.message);
+
+    } finally {
+      attachmentBusy = false;
+      isSending = false;
+      sendButton.disabled = false;
+      input.focus();
+    }
+  }, true);
+
+  console.log("NexaAI camera and file attachment controls loaded!");
+})();
+
