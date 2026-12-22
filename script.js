@@ -546,7 +546,10 @@ function renderMessage(content, role) {
   container.scrollTop = container.scrollHeight;
 }
 
-// 16. SEND AND SAVE MESSAGE
+
+/* =========================================
+   16. GEMINI AI CHAT + SAVE HISTORY
+========================================= */
 
 $("chatForm")?.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -560,17 +563,21 @@ $("chatForm")?.addEventListener("submit", async (event) => {
 
   const input = $("chatInput");
   const button = $("sendMessageBtn");
-
   const content = input?.value.trim();
+
   if (!content) return;
 
   isSending = true;
-  if (button) button.disabled = true;
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Thinking...";
+  }
 
   try {
     let conversationId = currentConversationId;
 
-    // Create conversation if this is a new chat
+    // Create new conversation
     if (!conversationId) {
       const title = content.length > 40
         ? content.substring(0, 40) + "..."
@@ -595,7 +602,25 @@ $("chatForm")?.addEventListener("submit", async (event) => {
       }
     }
 
-    // Save actual user message
+    // Load previous messages for AI memory
+    const { data: previousMessages, error: historyError } =
+      await supabaseClient
+        .from("messages")
+        .select("role, content")
+        .eq("conversation_id", conversationId)
+        .eq("user_id", currentUser.id)
+        .order("created_at", { ascending: true });
+
+    if (historyError) throw historyError;
+
+    const history = (previousMessages || [])
+      .slice(-10)
+      .map((msg) => ({
+        role: msg.role === "assistant" ? "model" : "user",
+        parts: [{ text: msg.content }]
+      }));
+
+    // Save user message
     const { data: savedMessage, error: messageError } =
       await supabaseClient
         .from("messages")
@@ -610,7 +635,48 @@ $("chatForm")?.addEventListener("submit", async (event) => {
 
     if (messageError) throw messageError;
 
-    // Update last activity
+    renderMessage(savedMessage.content, "user");
+    input.value = "";
+
+    // Connect to Gemini through Supabase Edge Function
+    const { data: aiData, error: aiError } =
+      await supabaseClient.functions.invoke(
+        "nexaai-chat",
+        {
+          body: {
+            message: content,
+            history
+          }
+        }
+      );
+
+    if (aiError) {
+      throw new Error(aiError.message || "AI connection failed");
+    }
+
+    if (!aiData || aiData.error || !aiData.reply) {
+      throw new Error(aiData?.error || "AI did not return a reply");
+    }
+
+    // Save AI response
+    const { data: savedReply, error: replyError } =
+      await supabaseClient
+        .from("messages")
+        .insert({
+          conversation_id: conversationId,
+          user_id: currentUser.id,
+          role: "assistant",
+          content: aiData.reply
+        })
+        .select()
+        .single();
+
+    if (replyError) throw replyError;
+
+    // Display AI response
+    renderMessage(savedReply.content, "assistant");
+
+    // Update conversation activity
     const { error: updateError } = await supabaseClient
       .from("conversations")
       .update({
@@ -619,25 +685,35 @@ $("chatForm")?.addEventListener("submit", async (event) => {
       .eq("id", conversationId)
       .eq("user_id", currentUser.id);
 
-    if (updateError) throw updateError;
-
-    renderMessage(savedMessage.content, "user");
-
-    input.value = "";
+    if (updateError) {
+      console.error("Update error:", updateError.message);
+    }
 
     await loadDashboardData();
 
-    console.log("Message saved successfully.");
+    console.log("NexaAI response received and saved!");
 
   } catch (error) {
-    console.error(error);
-    alert("Message save nahi hua: " + error.message);
+    console.error("NexaAI Error:", error);
+
+    renderMessage(
+      "Sorry! " + error.message,
+      "assistant"
+    );
+
   } finally {
     isSending = false;
-    if (button) button.disabled = false;
+
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Send";
+    }
+
     input?.focus();
   }
 });
+
+
 
 // 17. CHAT SUGGESTIONS
 
