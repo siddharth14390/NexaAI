@@ -537,7 +537,7 @@ function renderMessage(content, role) {
   message.className = "chat-message " + role;
 
   const bubble = document.createElement("div");
-  bubble.className = "message-bubble";
+  bubble.className = "chat-bubble";
   if (role === "assistant" && window.marked && window.DOMPurify) {
   const formatted = marked.parse(content, {
     gfm: true,
