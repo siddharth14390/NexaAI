@@ -538,7 +538,16 @@ function renderMessage(content, role) {
 
   const bubble = document.createElement("div");
   bubble.className = "message-bubble";
+  if (role === "assistant" && window.marked && window.DOMPurify) {
+  const formatted = marked.parse(content, {
+    gfm: true,
+    breaks: true
+  });
+
+  bubble.innerHTML = DOMPurify.sanitize(formatted);
+} else {
   bubble.textContent = content;
+}
 
   message.appendChild(bubble);
   container.appendChild(message);
