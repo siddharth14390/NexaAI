@@ -1401,3 +1401,77 @@ console.log("NexaAI complete script loaded!");
   console.log("NexaAI camera and file attachment controls loaded!");
 })();
 
+/* =================================
+   NEXAAI SETTINGS - THEME SYSTEM
+================================= */
+
+(() => {
+  const settingsBtn = document.getElementById("settingsBtn");
+  const settingsPanel = document.getElementById("settingsPanel");
+
+  if (!settingsBtn || !settingsPanel) return;
+
+  const themeButtons = document.querySelectorAll(".theme-option");
+  const themeStatus = document.getElementById("themeStatus");
+
+  function applyTheme(theme) {
+    const actualTheme =
+      theme === "system"
+        ? (window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light")
+        : theme;
+
+    document.documentElement.dataset.theme = actualTheme;
+
+    themeButtons.forEach(button => {
+      button.classList.toggle(
+        "active",
+        button.dataset.theme === theme
+      );
+    });
+
+    if (themeStatus) {
+      themeStatus.textContent =
+        theme === "system"
+          ? "System appearance selected."
+          : `${theme === "dark" ? "Dark" : "Light"} mode selected.`;
+    }
+  }
+
+  function saveTheme(theme) {
+    localStorage.setItem("nexai-theme", theme);
+    applyTheme(theme);
+  }
+
+  settingsBtn.addEventListener("click", () => {
+    document.querySelectorAll(".dashboard-panel").forEach(panel => {
+      panel.classList.add("hidden");
+    });
+
+    settingsPanel.classList.remove("hidden");
+
+    document.querySelectorAll(".sidebar-link").forEach(button => {
+      button.classList.remove("active");
+    });
+
+    settingsBtn.classList.add("active");
+  });
+
+  themeButtons.forEach(button => {
+    button.addEventListener("click", () => {
+      saveTheme(button.dataset.theme);
+    });
+  });
+
+  const savedTheme = localStorage.getItem("nexai-theme") || "light";
+  applyTheme(savedTheme);
+
+  window.matchMedia("(prefers-color-scheme: dark)")
+    .addEventListener("change", () => {
+      if (localStorage.getItem("nexai-theme") === "system") {
+        applyTheme("system");
+      }
+    });
+})();
+
