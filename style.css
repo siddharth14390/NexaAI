@@ -1303,7 +1303,70 @@ button { cursor: pointer; border: none; }
   font-weight: 700;
   transition: .25s;
 }
+/* =================================
+   NEXAAI DARK MODE
+================================= */
 
+:root[data-theme="dark"] {
+  --text: #f2efff;
+  --muted: #b8b3ca;
+  --bg: #171622;
+  --soft: #242235;
+  --border: #39354b;
+  --shadow: 0 15px 45px rgba(0,0,0,.25);
+}
+
+:root[data-theme="dark"] body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .navbar,
+:root[data-theme="dark"] .dashboard-sidebar,
+:root[data-theme="dark"] .profile-card,
+:root[data-theme="dark"] .stat-card,
+:root[data-theme="dark"] .recent-section,
+:root[data-theme="dark"] .auth-modal,
+:root[data-theme="dark"] .chat-form,
+:root[data-theme="dark"] .history-item,
+:root[data-theme="dark"] .tool-card,
+:root[data-theme="dark"] .footer {
+  background: #201e2d;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select {
+  background: #292638;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .chat-bubble {
+  background: #292638;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .theme-option {
+  background: #292638;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .theme-option.active {
+  background: #393052;
+  color: #c7b7ff;
+  border-color: var(--primary);
+}
+
+:root[data-theme="dark"] p,
+:root[data-theme="dark"] span,
+:root[data-theme="dark"] label {
+  color: inherit;
+}
 .theme-option:hover,
 .theme-option.active {
   border-color: var(--primary);
