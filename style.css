@@ -1281,3 +1281,40 @@ button { cursor: pointer; border: none; }
   overflow-wrap: anywhere;
 }
 
+/* =================================
+   NEXAAI SETTINGS PANEL
+================================= */
+
+.theme-options {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.theme-option {
+  width: 100%;
+  padding: 16px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--text);
+  font-weight: 700;
+  transition: .25s;
+}
+
+.theme-option:hover,
+.theme-option.active {
+  border-color: var(--primary);
+  background: #eee9ff;
+  color: var(--primary);
+  transform: translateY(-2px);
+}
+
+.theme-option:focus-visible {
+  outline: 3px solid #7655ee55;
+  outline-offset: 3px;
+}
+
+
