@@ -556,7 +556,107 @@ function renderMessage(content, role) {
 }
 
 
-/* =========================================
+/*// NEXAAI CHAT THINKING INDICATOR
+
+(function addThinkingStyles() {
+  if (document.getElementById("nexa-thinking-style")) return;
+
+  const style = document.createElement("style");
+  style.id = "nexa-thinking-style";
+
+  style.textContent = `
+    .nexa-thinking {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 14px 0;
+      animation: nexaFadeIn .25s ease;
+    }
+
+    .nexa-thinking-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #7655ee;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+    }
+
+    .nexa-thinking-dots {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      padding: 13px 16px;
+      background: #f3f0ff;
+      border-radius: 14px;
+    }
+
+    .nexa-thinking-dots span {
+      width: 7px;
+      height: 7px;
+      background: #7655ee;
+      border-radius: 50%;
+      animation: nexaDot 1.2s infinite ease-in-out;
+    }
+
+    .nexa-thinking-dots span:nth-child(2) {
+      animation-delay: .2s;
+    }
+
+    .nexa-thinking-dots span:nth-child(3) {
+      animation-delay: .4s;
+    }
+
+    @keyframes nexaDot {
+      0%, 60%, 100% {
+        transform: translateY(0);
+        opacity: .4;
+      }
+      30% {
+        transform: translateY(-5px);
+        opacity: 1;
+      }
+    }
+
+    @keyframes nexaFadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  `;
+
+  document.head.appendChild(style);
+})();
+
+function showNexaThinking() {
+  const container = $("chatMessages");
+  if (!container) return;
+
+  removeNexaThinking();
+
+  const thinking = document.createElement("div");
+  thinking.id = "nexaThinking";
+  thinking.className = "nexa-thinking";
+
+  thinking.innerHTML = `
+    <div class="nexa-thinking-icon">✦</div>
+    <div class="nexa-thinking-dots">
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
+  `;
+
+  container.appendChild(thinking);
+  container.scrollTop = container.scrollHeight;
+}
+
+function removeNexaThinking() {
+  $("nexaThinking")?.remove();
+}
+ =========================================
    16. GEMINI AI CHAT + SAVE HISTORY
 ========================================= */
 
@@ -578,9 +678,11 @@ $("chatForm")?.addEventListener("submit", async (event) => {
 
   isSending = true;
 
-  if (button) {
-    button.disabled = true;
-    button.textContent = "Thinking...";
+ if (button) {
+  button.disabled = true;
+}
+
+showNexaThinking(); 
   }
 
   try {
@@ -712,15 +814,17 @@ supabaseClient.functions.invoke(
     );
 
   } finally {
-    isSending = false;
+  isSending = false;
 
-    if (button) {
-      button.disabled = false;
-      button.textContent = "Send";
-    }
+  removeNexaThinking();
 
-    input?.focus();
+  if (button) {
+    button.disabled = false;
+    button.textContent = "Send";
   }
+
+  input?.focus();
+}
 });
 
 
