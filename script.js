@@ -556,7 +556,10 @@ function renderMessage(content, role) {
 }
 
 
-/*// NEXAAI CHAT THINKING INDICATOR
+
+/* =========================================
+   NEXAAI CHAT THINKING INDICATOR
+========================================= */
 
 (function addThinkingStyles() {
   if (document.getElementById("nexa-thinking-style")) return;
@@ -582,13 +585,11 @@ function renderMessage(content, role) {
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 17px;
     }
 
     .nexa-thinking-dots {
       display: flex;
       gap: 5px;
-      align-items: center;
       padding: 13px 16px;
       background: #f3f0ff;
       border-radius: 14px;
@@ -656,7 +657,8 @@ function showNexaThinking() {
 function removeNexaThinking() {
   $("nexaThinking")?.remove();
 }
- =========================================
+
+/* =========================================
    16. GEMINI AI CHAT + SAVE HISTORY
 ========================================= */
 
@@ -678,17 +680,11 @@ $("chatForm")?.addEventListener("submit", async (event) => {
 
   isSending = true;
 
- if (button) {
-  button.disabled = true;
-}
-
-showNexaThinking(); 
-  }
+  if (button) button.disabled = true;
 
   try {
     let conversationId = currentConversationId;
 
-    // Create new conversation
     if (!conversationId) {
       const title = content.length > 40
         ? content.substring(0, 40) + "..."
@@ -713,7 +709,6 @@ showNexaThinking();
       }
     }
 
-    // Load previous messages for AI memory
     const { data: previousMessages, error: historyError } =
       await supabaseClient
         .from("messages")
@@ -731,7 +726,6 @@ showNexaThinking();
         parts: [{ text: msg.content }]
       }));
 
-    // Save user message
     const { data: savedMessage, error: messageError } =
       await supabaseClient
         .from("messages")
@@ -749,11 +743,12 @@ showNexaThinking();
     renderMessage(savedMessage.content, "user");
     input.value = "";
 
-    // Connect to Gemini through Supabase Edge Function
+    // Show thinking inside chat
+    showNexaThinking();
+
     const { data: aiData, error: aiError } =
-      await 
-supabaseClient.functions.invoke(
-  "clever-function",
+      await supabaseClient.functions.invoke(
+        "clever-function",
         {
           body: {
             message: content,
@@ -770,7 +765,6 @@ supabaseClient.functions.invoke(
       throw new Error(aiData?.error || "AI did not return a reply");
     }
 
-    // Save AI response
     const { data: savedReply, error: replyError } =
       await supabaseClient
         .from("messages")
@@ -785,10 +779,9 @@ supabaseClient.functions.invoke(
 
     if (replyError) throw replyError;
 
-    // Display AI response
+    removeNexaThinking();
     renderMessage(savedReply.content, "assistant");
 
-    // Update conversation activity
     const { error: updateError } = await supabaseClient
       .from("conversations")
       .update({
@@ -808,24 +801,27 @@ supabaseClient.functions.invoke(
   } catch (error) {
     console.error("NexaAI Error:", error);
 
+    removeNexaThinking();
+
     renderMessage(
       "Sorry! " + error.message,
       "assistant"
     );
 
   } finally {
-  isSending = false;
+    isSending = false;
+    removeNexaThinking();
 
-  removeNexaThinking();
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Send";
+    }
 
-  if (button) {
-    button.disabled = false;
-    button.textContent = "Send";
+    input?.focus();
   }
-
-  input?.focus();
-}
 });
+
+  
 
 
 
