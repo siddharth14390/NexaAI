@@ -1575,3 +1575,14 @@ console.log("NexaAI complete script loaded!");
     });
 })();
 
+// NEXAAI PWA SERVICE WORKER
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("./sw.js")
+      .then(() => console.log("NexaAI App Ready!"))
+      .catch((error) =>
+        console.error("Service Worker Error:", error)
+      );
+  });
+}
