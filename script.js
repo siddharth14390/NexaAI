@@ -1,7 +1,7 @@
-
 /* =========================================
    NEXAAI - COMPLETE APP SCRIPT
    Auth + Dashboard + Profile + Chat History
+   Settings navigation + Theme System fixed
 ========================================= */
 
 // 1. SUPABASE CONFIG
@@ -226,6 +226,7 @@ function showDashboard() {
 }
 
 // 8. DASHBOARD PANELS
+// Settings now uses the same navigation function as Overview, Chat and Profile.
 
 function showDashboardPanel(panel) {
   const panels = document.querySelectorAll(".dashboard-panel");
@@ -240,6 +241,8 @@ function showDashboardPanel(panel) {
   if (selected) {
     selected.style.display = "block";
     selected.classList.remove("hidden");
+  } else {
+    console.warn("NexaAI panel not found:", panel + "Panel");
   }
 
   if (panel === "chat") {
@@ -249,7 +252,8 @@ function showDashboardPanel(panel) {
   const activeButtons = {
     overview: $("dashboardHomeBtn"),
     chat: $("openChatBtn"),
-    profile: $("profileBtn")
+    profile: $("profileBtn"),
+    settings: $("settingsBtn")
   };
 
   Object.values(activeButtons).forEach((button) => {
@@ -272,6 +276,11 @@ $("openChatBtn")?.addEventListener("click", () => {
 
 $("profileBtn")?.addEventListener("click", () => {
   showDashboardPanel("profile");
+});
+
+// FIX: Settings button is connected to the common dashboard panel navigation.
+$("settingsBtn")?.addEventListener("click", () => {
+  showDashboardPanel("settings");
 });
 
 $("viewAllChatsBtn")?.addEventListener("click", () => {
@@ -525,7 +534,7 @@ function showEmptyChatMessage() {
   container.appendChild(empty);
 }
 
-// 15. DISPLAY MESSAGE
+// 15. DISPLAY MESSAGE + PRIVATE IMAGE HISTORY
 
 function renderMessage(content, role) {
   const container = $("chatMessages");
@@ -538,129 +547,133 @@ function renderMessage(content, role) {
 
   const bubble = document.createElement("div");
   bubble.className = "chat-bubble";
-  if (role === "assistant" && window.marked && window.DOMPurify) {
-  const formatted = marked.parse(content, {
-    gfm: true,
-    breaks: true
-  });
 
-  bubble.innerHTML = DOMPurify.sanitize(formatted);
-} else {
-  bubble.textContent = content;
-}
+  const imagePaths = [];
+  const cleanContent = String(content || "").replace(
+    /\[\[NEXA_IMAGE:([^\]]+)\]\]/g,
+    (match, path) => {
+      imagePaths.push(path);
+      return "";
+    }
+  ).trim();
+
+  if (cleanContent) {
+    if (role === "assistant" && window.marked && window.DOMPurify) {
+      const formatted = marked.parse(cleanContent, {
+        gfm: true,
+        breaks: true
+      });
+      bubble.innerHTML = DOMPurify.sanitize(formatted);
+    } else {
+      bubble.textContent = cleanContent;
+    }
+  }
+
+  imagePaths.forEach((path) => {
+    const image = document.createElement("img");
+    image.alt = "NexaAI image";
+    image.loading = "lazy";
+    image.style.cssText = "display:block;max-width:100%;width:auto;max-height:420px;object-fit:contain;border-radius:12px;margin-top:10px;";
+    bubble.appendChild(image);
+
+    supabaseClient.storage
+      .from("chat-images")
+      .createSignedUrl(path, 3600)
+      .then(({ data, error }) => {
+        if (error || !data?.signedUrl) {
+          image.remove();
+          return;
+        }
+        image.src = data.signedUrl;
+      })
+      .catch(() => image.remove());
+  });
 
   message.appendChild(bubble);
   container.appendChild(message);
-
   container.scrollTop = container.scrollHeight;
 }
 
-
-
 /* =========================================
-   NEXAAI CHAT THINKING INDICATOR
+   16. NEXAAI CHAT + IMAGE GENERATION
+   Gemini Chat + Cloudflare Workers AI
 ========================================= */
 
-(function addThinkingStyles() {
-  if (document.getElementById("nexa-thinking-style")) return;
+let nexaSelectedImage = null;
 
-  const style = document.createElement("style");
-  style.id = "nexa-thinking-style";
-
-  style.textContent = `
-    .nexa-thinking {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin: 14px 0;
-      animation: nexaFadeIn .25s ease;
-    }
-
-    .nexa-thinking-icon {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      background: #7655ee;
-      color: white;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .nexa-thinking-dots {
-      display: flex;
-      gap: 5px;
-      padding: 13px 16px;
-      background: #f3f0ff;
-      border-radius: 14px;
-    }
-
-    .nexa-thinking-dots span {
-      width: 7px;
-      height: 7px;
-      background: #7655ee;
-      border-radius: 50%;
-      animation: nexaDot 1.2s infinite ease-in-out;
-    }
-
-    .nexa-thinking-dots span:nth-child(2) {
-      animation-delay: .2s;
-    }
-
-    .nexa-thinking-dots span:nth-child(3) {
-      animation-delay: .4s;
-    }
-
-    @keyframes nexaDot {
-      0%, 60%, 100% {
-        transform: translateY(0);
-        opacity: .4;
-      }
-      30% {
-        transform: translateY(-5px);
-        opacity: 1;
-      }
-    }
-
-    @keyframes nexaFadeIn {
-      from { opacity: 0; transform: translateY(5px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-  `;
-
-  document.head.appendChild(style);
-})();
-
-function showNexaThinking() {
-  const container = $("chatMessages");
-  if (!container) return;
-
-  removeNexaThinking();
-
-  const thinking = document.createElement("div");
-  thinking.id = "nexaThinking";
-  thinking.className = "nexa-thinking";
-
-  thinking.innerHTML = `
-    <div class="nexa-thinking-icon">✦</div>
-    <div class="nexa-thinking-dots">
-      <span></span>
-      <span></span>
-      <span></span>
-    </div>
-  `;
-
-  container.appendChild(thinking);
-  container.scrollTop = container.scrollHeight;
+function isImagePrompt(text) {
+  return /(?:generate|create|make|draw|design|paint|illustrate)\b.{0,100}\b(image|picture|photo|logo|poster|illustration|artwork|wallpaper|thumbnail|portrait|banner|icon)\b|\b(image|picture|photo|logo|poster|wallpaper|banner)\b.{0,60}\b(banao|bana\s*do|create|generate|edit|design)\b|\b(image|photo|tasveer)\s*(banao|bana\s*do|generate|create|edit)\b/i.test(text);
 }
 
-function removeNexaThinking() {
-  $("nexaThinking")?.remove();
+async function resizeImageForAI(file) {
+  if (!window.createImageBitmap) {
+    throw new Error("Your browser cannot process this image. Please try a recent browser.");
+  }
+
+  const bitmap = await createImageBitmap(file);
+  const maxDimension = 512;
+  const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close?.();
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) return reject(new Error("Image processing failed."));
+      resolve(blob);
+    }, "image/jpeg", 0.86);
+  });
 }
 
-/* =========================================
-   16. GEMINI AI CHAT + SAVE HISTORY
-========================================= */
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(new Error("Could not read the selected image."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function base64ToImageBlob(base64, mimeType = "image/png") {
+  const clean = String(base64).replace(/^data:image\/[^;]+;base64,/, "");
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mimeType });
+}
+
+async function saveNexaImage(blob, conversationId, extension) {
+  const path = `${currentUser.id}/${conversationId}/${crypto.randomUUID()}.${extension}`;
+  const { data, error } = await supabaseClient.storage
+    .from("chat-images")
+    .upload(path, blob, {
+      contentType: blob.type || "image/png",
+      upsert: false
+    });
+  if (error) throw error;
+  return data.path;
+}
+
+async function saveNexaMessage(conversationId, role, content) {
+  const { data, error } = await supabaseClient
+    .from("messages")
+    .insert({
+      conversation_id: conversationId,
+      user_id: currentUser.id,
+      role,
+      content
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
 
 $("chatForm")?.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -669,161 +682,133 @@ $("chatForm")?.addEventListener("submit", async (event) => {
     openAuthModal("login");
     return;
   }
-
   if (isSending) return;
 
   const input = $("chatInput");
   const button = $("sendMessageBtn");
-  const content = input?.value.trim();
+  const content = input?.value.trim() || "";
+  const selectedImage = nexaSelectedImage;
 
-  if (!content) return;
+  if (!content && !selectedImage) return;
+  if (selectedImage && !content) {
+    alert("Please describe how you want NexaAI to edit this image.");
+    return;
+  }
 
+  const imageMode = Boolean(selectedImage) || isImagePrompt(content);
   isSending = true;
 
-  if (button) button.disabled = true;
+  if (button) {
+    button.disabled = true;
+    button.textContent = imageMode ? "Creating..." : "Thinking...";
+  }
 
   try {
     let conversationId = currentConversationId;
 
     if (!conversationId) {
-      const title = content.length > 40
-        ? content.substring(0, 40) + "..."
-        : content;
-
+      const title = content.length > 40 ? content.substring(0, 40) + "..." : (content || "New Chat");
       const { data, error } = await supabaseClient
         .from("conversations")
-        .insert({
-          user_id: currentUser.id,
-          title
-        })
+        .insert({ user_id: currentUser.id, title })
         .select()
         .single();
-
       if (error) throw error;
 
       conversationId = data.id;
       currentConversationId = data.id;
-
-      if ($("currentChatTitle")) {
-        $("currentChatTitle").textContent = title;
-      }
+      if ($("currentChatTitle")) $("currentChatTitle").textContent = title;
     }
 
-    const { data: previousMessages, error: historyError } =
-      await supabaseClient
-        .from("messages")
-        .select("role, content")
-        .eq("conversation_id", conversationId)
-        .eq("user_id", currentUser.id)
-        .order("created_at", { ascending: true });
-
+    const { data: previousMessages, error: historyError } = await supabaseClient
+      .from("messages")
+      .select("role, content")
+      .eq("conversation_id", conversationId)
+      .eq("user_id", currentUser.id)
+      .order("created_at", { ascending: true });
     if (historyError) throw historyError;
 
-    const history = (previousMessages || [])
-      .slice(-10)
-      .map((msg) => ({
+    const history = (previousMessages || []).slice(-10).map((msg) => {
+      const cleanText = String(msg.content || "").replace(/\[\[NEXA_IMAGE:[^\]]+\]\]/g, "").trim();
+      return {
         role: msg.role === "assistant" ? "model" : "user",
-        parts: [{ text: msg.content }]
-      }));
+        parts: [{ text: cleanText }]
+      };
+    }).filter((msg) => msg.parts[0].text);
 
-    const { data: savedMessage, error: messageError } =
-      await supabaseClient
-        .from("messages")
-        .insert({
-          conversation_id: conversationId,
-          user_id: currentUser.id,
-          role: "user",
-          content
-        })
-        .select()
-        .single();
+    let userImagePath = null;
+    let imageBase64 = null;
 
-    if (messageError) throw messageError;
+    if (selectedImage) {
+      const extension = selectedImage.type === "image/png" ? "png" :
+        selectedImage.type === "image/webp" ? "webp" :
+        selectedImage.type === "image/gif" ? "gif" : "jpg";
 
+      userImagePath = await saveNexaImage(selectedImage, conversationId, extension);
+      const resizedBlob = await resizeImageForAI(selectedImage);
+      imageBase64 = await blobToBase64(resizedBlob);
+    }
+
+    let userContent = content;
+    if (userImagePath) userContent += `\n[[NEXA_IMAGE:${userImagePath}]]`;
+
+    const savedMessage = await saveNexaMessage(conversationId, "user", userContent);
     renderMessage(savedMessage.content, "user");
     input.value = "";
 
-    // Show thinking inside chat
-    showNexaThinking();
-
-    const { data: aiData, error: aiError } =
-      await supabaseClient.functions.invoke(
-        "clever-function",
-        {
-          body: {
-            message: content,
-            history
-          }
-        }
-      );
-
-    if (aiError) {
-      throw new Error(aiError.message || "AI connection failed");
+    if (typeof window.clearNexaAttachment === "function") {
+      window.clearNexaAttachment();
     }
 
-    if (!aiData || aiData.error || !aiData.reply) {
-      throw new Error(aiData?.error || "AI did not return a reply");
+    const { data: aiData, error: aiError } = await supabaseClient.functions.invoke(
+      "clever-function",
+      {
+        body: imageMode
+          ? { mode: "image", message: content, imageBase64, mimeType: "image/jpeg" }
+          : { mode: "chat", message: content, history }
+      }
+    );
+
+    if (aiError) throw new Error(aiError.message || "AI connection failed.");
+    if (!aiData || aiData.error) throw new Error(aiData?.error || "NexaAI could not respond.");
+
+    let assistantContent;
+
+    if (imageMode) {
+      if (!aiData.image) throw new Error("Image generation failed. Please try again.");
+      const generatedBlob = base64ToImageBlob(aiData.image, aiData.mimeType || "image/png");
+      const generatedPath = await saveNexaImage(generatedBlob, conversationId, "png");
+      assistantContent = `Here's your image! 🎨\n[[NEXA_IMAGE:${generatedPath}]]`;
+    } else {
+      if (!aiData.reply) throw new Error("NexaAI returned an empty response.");
+      assistantContent = aiData.reply;
     }
 
-    const { data: savedReply, error: replyError } =
-      await supabaseClient
-        .from("messages")
-        .insert({
-          conversation_id: conversationId,
-          user_id: currentUser.id,
-          role: "assistant",
-          content: aiData.reply
-        })
-        .select()
-        .single();
-
-    if (replyError) throw replyError;
-
-    removeNexaThinking();
+    const savedReply = await saveNexaMessage(conversationId, "assistant", assistantContent);
     renderMessage(savedReply.content, "assistant");
 
     const { error: updateError } = await supabaseClient
       .from("conversations")
-      .update({
-        updated_at: new Date().toISOString()
-      })
+      .update({ updated_at: new Date().toISOString() })
       .eq("id", conversationId)
       .eq("user_id", currentUser.id);
 
-    if (updateError) {
-      console.error("Update error:", updateError.message);
-    }
-
+    if (updateError) console.error("Conversation update:", updateError.message);
     await loadDashboardData();
-
-    console.log("NexaAI response received and saved!");
+    console.log(imageMode ? "NexaAI image created and saved!" : "NexaAI chat response saved!");
 
   } catch (error) {
     console.error("NexaAI Error:", error);
-
-    removeNexaThinking();
-
-    renderMessage(
-      "Sorry! " + error.message,
-      "assistant"
-    );
-
+    renderMessage("Sorry! " + error.message, "assistant");
   } finally {
     isSending = false;
-    removeNexaThinking();
-
     if (button) {
       button.disabled = false;
       button.textContent = "Send";
     }
-
     input?.focus();
   }
 });
-
-  
-
-
 
 // 17. CHAT SUGGESTIONS
 
@@ -1108,423 +1093,126 @@ console.log("NexaAI complete script loaded!");
   });
 })();
 
-
 /* =========================================
-   NEXAAI - CAMERA + FILE ATTACHMENTS
-   Original design preserved
+   NEXAAI - CAMERA + IMAGE ATTACHMENTS
+   Integrated with the main AI chat handler
 ========================================= */
 
 (function () {
   const form = document.getElementById("chatForm");
   const input = document.getElementById("chatInput");
-  const sendButton = document.getElementById("sendMessageBtn");
+  if (!form || !input) return;
 
-  if (!form || !input || !sendButton) return;
-
-  let selectedFile = null;
-  let previewURL = null;
-  let attachmentBusy = false;
-
-  // Add attachment controls
   const controls = document.createElement("div");
   controls.id = "nexaAttachmentControls";
-
   controls.innerHTML = `
     <div class="nexa-attachment-actions">
-      <button type="button" id="nexaCameraBtn" title="Take a photo">
-        📷 Camera
-      </button>
-
-      <button type="button" id="nexaFileBtn" title="Choose a file">
-        📎 Files
-      </button>
+      <button type="button" id="nexaCameraBtn" title="Take a photo">📷 Camera</button>
+      <button type="button" id="nexaFileBtn" title="Choose an image">📎 Choose Image</button>
     </div>
-
-    <input
-      type="file"
-      id="nexaCameraInput"
-      accept="image/*"
-      capture="environment"
-      hidden
-    >
-
-    <input
-      type="file"
-      id="nexaFileInput"
-      accept="image/*,.pdf,.doc,.docx,.txt,.csv"
-      hidden
-    >
-
+    <input type="file" id="nexaCameraInput" accept="image/*" capture="environment" hidden>
+    <input type="file" id="nexaFileInput" accept="image/*" hidden>
     <div id="nexaAttachmentPreview" hidden></div>
   `;
-
   form.parentNode.insertBefore(controls, form);
 
-  // Attachment styling
   const style = document.createElement("style");
-
   style.textContent = `
-    #nexaAttachmentControls {
-      width: 100%;
-      margin-bottom: 10px;
-    }
-
-    .nexa-attachment-actions {
-      display: flex;
-      gap: 9px;
-      flex-wrap: wrap;
-    }
-
-    .nexa-attachment-actions button {
-      border: 1px solid #e8e2fa;
-      background: #fff;
-      color: #6040d6;
-      border-radius: 10px;
-      padding: 9px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: .2s;
-    }
-
-    .nexa-attachment-actions button:hover {
-      background: #f3efff;
-      border-color: #7655ee;
-    }
-
-    #nexaAttachmentPreview {
-      margin-top: 12px;
-      padding: 12px;
-      background: #f8f6ff;
-      border: 1px solid #e8e2fa;
-      border-radius: 13px;
-      max-width: 320px;
-    }
-
-    .nexa-preview-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .nexa-preview-name {
-      font-size: 13px;
-      color: #28243b;
-      overflow-wrap: anywhere;
-    }
-
-    #nexaRemoveAttachment {
-      border: 0;
-      background: #eee8ff;
-      color: #6040d6;
-      border-radius: 8px;
-      padding: 5px 9px;
-      cursor: pointer;
-    }
-
-    .nexa-preview-image {
-      display: block;
-      max-width: 100%;
-      max-height: 180px;
-      object-fit: contain;
-      margin-top: 10px;
-      border-radius: 9px;
-    }
-
-    .nexa-chat-attachment {
-      margin-top: 8px;
-      padding: 10px;
-      background: #f5f1ff;
-      border: 1px solid #e7defc;
-      border-radius: 10px;
-      font-size: 13px;
-      overflow-wrap: anywhere;
-    }
-
-    .nexa-chat-attachment img {
-      display: block;
-      max-width: 220px;
-      max-height: 180px;
-      margin-top: 8px;
-      border-radius: 9px;
-    }
-
-    .nexa-chat-attachment a {
-      color: #6040d6;
-      font-weight: 600;
-    }
-
-    @media(max-width: 600px) {
-      .nexa-attachment-actions button {
-        padding: 9px 12px;
-      }
-    }
+    #nexaAttachmentControls{width:100%;margin-bottom:10px}
+    .nexa-attachment-actions{display:flex;gap:9px;flex-wrap:wrap}
+    .nexa-attachment-actions button{border:1px solid #e8e2fa;background:#fff;color:#6040d6;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer;transition:.2s}
+    .nexa-attachment-actions button:hover{background:#f3efff;border-color:#7655ee}
+    #nexaAttachmentPreview{margin-top:12px;padding:12px;background:#f8f6ff;border:1px solid #e8e2fa;border-radius:13px;max-width:320px}
+    .nexa-preview-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .nexa-preview-name{font-size:13px;color:#28243b;overflow-wrap:anywhere}
+    #nexaRemoveAttachment{border:0;background:#eee8ff;color:#6040d6;border-radius:8px;padding:5px 9px;cursor:pointer}
+    .nexa-preview-image{display:block;max-width:100%;max-height:180px;object-fit:contain;margin-top:10px;border-radius:9px}
+    @media(max-width:600px){.nexa-attachment-actions button{padding:9px 12px}}
   `;
-
   document.head.appendChild(style);
 
   const cameraInput = document.getElementById("nexaCameraInput");
   const fileInput = document.getElementById("nexaFileInput");
   const preview = document.getElementById("nexaAttachmentPreview");
+  let previewURL = null;
 
-  document.getElementById("nexaCameraBtn")
-    .addEventListener("click", () => cameraInput.click());
+  document.getElementById("nexaCameraBtn").addEventListener("click", () => cameraInput.click());
+  document.getElementById("nexaFileBtn").addEventListener("click", () => fileInput.click());
 
-  document.getElementById("nexaFileBtn")
-    .addEventListener("click", () => fileInput.click());
-
-  function clearAttachment() {
-    selectedFile = null;
-
+  window.clearNexaAttachment = function () {
+    nexaSelectedImage = null;
     if (previewURL) {
       URL.revokeObjectURL(previewURL);
       previewURL = null;
     }
-
     cameraInput.value = "";
     fileInput.value = "";
     preview.replaceChildren();
     preview.hidden = true;
-  }
+  };
 
-  function selectAttachment(file) {
+  function selectImage(file) {
     if (!file) return;
-
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "image/gif",
-      "application/pdf",
-      "application/msword",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "text/plain",
-      "text/csv"
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
-      alert("Ye file type supported nahi hai.");
+    if (!file.type.startsWith("image/")) {
+      alert("Please select an image file.");
       return;
     }
-
     if (file.size > 10 * 1024 * 1024) {
-      alert("File 10 MB se chhoti honi chahiye.");
+      alert("Image must be smaller than 10 MB.");
       return;
     }
 
-    clearAttachment();
-    selectedFile = file;
-
+    window.clearNexaAttachment();
+    nexaSelectedImage = file;
     preview.hidden = false;
 
     const top = document.createElement("div");
     top.className = "nexa-preview-top";
-
     const name = document.createElement("span");
     name.className = "nexa-preview-name";
     name.textContent = "📎 " + file.name;
-
     const remove = document.createElement("button");
     remove.type = "button";
     remove.id = "nexaRemoveAttachment";
     remove.textContent = "Remove";
-
-    remove.addEventListener("click", clearAttachment);
-
+    remove.addEventListener("click", window.clearNexaAttachment);
     top.append(name, remove);
     preview.appendChild(top);
 
-    if (file.type.startsWith("image/")) {
-      previewURL = URL.createObjectURL(file);
-
-      const image = document.createElement("img");
-      image.className = "nexa-preview-image";
-      image.src = previewURL;
-      image.alt = "Selected image preview";
-
-      preview.appendChild(image);
-    }
+    previewURL = URL.createObjectURL(file);
+    const image = document.createElement("img");
+    image.className = "nexa-preview-image";
+    image.src = previewURL;
+    image.alt = "Selected image preview";
+    preview.appendChild(image);
   }
 
-  cameraInput.addEventListener("change", () => {
-    selectAttachment(cameraInput.files[0]);
-  });
-
-  fileInput.addEventListener("change", () => {
-    selectAttachment(fileInput.files[0]);
-  });
-
-  // Allow sending an attachment without text
+  cameraInput.addEventListener("change", () => selectImage(cameraInput.files[0]));
+  fileInput.addEventListener("change", () => selectImage(fileInput.files[0]));
   input.required = false;
 
-  function renderAttachmentInChat(file, url) {
-    const container = document.getElementById("chatMessages");
-    if (!container) return;
-
-    const message = document.createElement("div");
-    message.className = "chat-message user";
-
-    const bubble = document.createElement("div");
-    bubble.className = "message-bubble";
-
-    const attachment = document.createElement("div");
-    attachment.className = "nexa-chat-attachment";
-
-    const label = document.createElement("div");
-    label.textContent = "📎 " + file.name;
-
-    attachment.appendChild(label);
-
-    if (file.type.startsWith("image/")) {
-      const image = document.createElement("img");
-      image.src = url;
-      image.alt = file.name;
-      attachment.appendChild(image);
-    }
-
-    bubble.appendChild(attachment);
-    message.appendChild(bubble);
-    container.appendChild(message);
-
-    container.scrollTop = container.scrollHeight;
-  }
-
-  // Capture submit before the original text-only handler
-  form.addEventListener("submit", async (event) => {
-    if (!selectedFile) return;
-
-    event.preventDefault();
-    event.stopImmediatePropagation();
-
-    if (!currentUser) {
-      openAuthModal("login");
-      return;
-    }
-
-    if (attachmentBusy || isSending) return;
-
-    const file = selectedFile;
-    const messageText = input.value.trim();
-
-    attachmentBusy = true;
-    isSending = true;
-    sendButton.disabled = true;
-
-    let savedURL = null;
-
-    try {
-      let conversationId = currentConversationId;
-
-      // Create conversation if needed
-      if (!conversationId) {
-        const title = messageText
-          ? messageText.substring(0, 40)
-          : file.name.substring(0, 40);
-
-        const { data, error } = await supabaseClient
-          .from("conversations")
-          .insert({
-            user_id: currentUser.id,
-            title
-          })
-          .select()
-          .single();
-
-        if (error) throw error;
-
-        conversationId = data.id;
-        currentConversationId = data.id;
-
-        if (document.getElementById("currentChatTitle")) {
-          document.getElementById("currentChatTitle").textContent = title;
-        }
-      }
-
-      // Save message text and attachment filename
-      const savedContent =
-        (messageText ? messageText + "\n" : "") +
-        "[Attachment: " + file.name + "]";
-
-      const { error: messageError } = await supabaseClient
-        .from("messages")
-        .insert({
-          conversation_id: conversationId,
-          user_id: currentUser.id,
-          role: "user",
-          content: savedContent
-        });
-
-      if (messageError) throw messageError;
-
-      const { error: updateError } = await supabaseClient
-        .from("conversations")
-        .update({
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", conversationId)
-        .eq("user_id", currentUser.id);
-
-      if (updateError) throw updateError;
-
-      // Show text
-      if (messageText) {
-        renderMessage(messageText, "user");
-      }
-
-      // Show attachment in current session
-      if (file.type.startsWith("image/")) {
-        savedURL = URL.createObjectURL(file);
-      }
-
-      renderAttachmentInChat(file, savedURL);
-
-      input.value = "";
-      clearAttachment();
-
-      await loadDashboardData();
-
-      console.log("Attachment message saved.");
-
-    } catch (error) {
-      console.error("Attachment error:", error);
-      alert("Message save nahi hua: " + error.message);
-
-    } finally {
-      attachmentBusy = false;
-      isSending = false;
-      sendButton.disabled = false;
-      input.focus();
-    }
-  }, true);
-
-  console.log("NexaAI camera and file attachment controls loaded!");
+  console.log("NexaAI integrated image attachment controls loaded!");
 })();
 
 /* =================================
    NEXAAI SETTINGS - THEME SYSTEM
+   Theme choice is saved on this device.
 ================================= */
 
 (() => {
-  const settingsBtn = document.getElementById("settingsBtn");
-  const settingsPanel = document.getElementById("settingsPanel");
-
-  if (!settingsBtn || !settingsPanel) return;
-
   const themeButtons = document.querySelectorAll(".theme-option");
   const themeStatus = document.getElementById("themeStatus");
+  const themeMedia = window.matchMedia("(prefers-color-scheme: dark)");
 
   function applyTheme(theme) {
     const actualTheme =
       theme === "system"
-        ? (window.matchMedia("(prefers-color-scheme: dark)").matches
-            ? "dark"
-            : "light")
+        ? (themeMedia.matches ? "dark" : "light")
         : theme;
 
     document.documentElement.dataset.theme = actualTheme;
 
-    themeButtons.forEach(button => {
+    themeButtons.forEach((button) => {
       button.classList.toggle(
         "active",
         button.dataset.theme === theme
@@ -1539,50 +1227,23 @@ console.log("NexaAI complete script loaded!");
     }
   }
 
-  function saveTheme(theme) {
-    localStorage.setItem("nexai-theme", theme);
-    applyTheme(theme);
-  }
-
-  settingsBtn.addEventListener("click", () => {
-    document.querySelectorAll(".dashboard-panel").forEach(panel => {
-      panel.classList.add("hidden");
-    });
-
-    settingsPanel.classList.remove("hidden");
-
-    document.querySelectorAll(".sidebar-link").forEach(button => {
-      button.classList.remove("active");
-    });
-
-    settingsBtn.classList.add("active");
-  });
-
-  themeButtons.forEach(button => {
+  themeButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      saveTheme(button.dataset.theme);
+      const theme = button.dataset.theme;
+
+      if (!["light", "dark", "system"].includes(theme)) return;
+
+      localStorage.setItem("nexai-theme", theme);
+      applyTheme(theme);
     });
   });
 
   const savedTheme = localStorage.getItem("nexai-theme") || "light";
   applyTheme(savedTheme);
 
-  window.matchMedia("(prefers-color-scheme: dark)")
-    .addEventListener("change", () => {
-      if (localStorage.getItem("nexai-theme") === "system") {
-        applyTheme("system");
-      }
-    });
-})();
-
-// NEXAAI PWA SERVICE WORKER
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("./sw.js")
-      .then(() => console.log("NexaAI App Ready!"))
-      .catch((error) =>
-        console.error("Service Worker Error:", error)
-      );
+  themeMedia.addEventListener("change", () => {
+    if (localStorage.getItem("nexai-theme") === "system") {
+      applyTheme("system");
+    }
   });
-}
+})();
